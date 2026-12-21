@@ -7,6 +7,7 @@ license = "MIT"
 description = "Local gateway for OpenAI-compatible APIs with request budgets and SSE checks"
 repository = "https://github.com/wunianze666-netizen/kestrel"
 readme = "README.md"
+exclude = ["app/", "docs/screenshots/", "site/", "demo/"]
 
 [dependencies]
 async-stream = "0.3"

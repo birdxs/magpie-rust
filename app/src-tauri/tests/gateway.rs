@@ -1,0 +1,130 @@
+//! Drives the real `kestrel` binary the way the app does: init, start,
+//! status, stop. Set KESTREL_BIN to the binary; the test is skipped (and says
+//! so) when it is not built.
+
+use std::{
+    io::{Read, Write},
+    net::TcpListener,
+    path::PathBuf,
+    thread,
+};
+
+use kestrel_desktop::{
+    config,
+    gateway::{self, Gateway},
+};
+
+fn binary() -> Option<PathBuf> {
+    let path = std::env::var_os("KESTREL_BIN")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            let name = if cfg!(windows) {
+                "kestrel.exe"
+            } else {
+                "kestrel"
+            };
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../target/release")
+                .join(name)
+        });
+    path.is_file().then_some(path).or_else(|| {
+        eprintln!("skipping: build kestrel first (cargo build --release) or set KESTREL_BIN");
+        None
+    })
+}
+
+/// A one-endpoint mock upstream that answers every request with 200 JSON.
+fn mock_upstream() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            thread::spawn(move || {
+                let mut stream = stream;
+                let mut buffer = [0; 65536];
+                let _ = stream.read(&mut buffer);
+                let body = r#"{"ok":true}"#;
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            });
+        }
+    });
+    format!("http://{address}")
+}
+
+fn free_port() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.local_addr().unwrap().to_string()
+}
+
+#[test]
+fn init_start_status_stop_round_trip() {
+    let Some(binary) = binary() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("kestrel.env");
+    let upstream = mock_upstream();
+    let listen = free_port();
+
+    let written = gateway::init(&binary, &path, &upstream, &listen, "mock-model").unwrap();
+    assert_eq!(written, path.display().to_string());
+    let setup = config::load(&path);
+    assert!(setup.configured);
+    assert_eq!(setup.listen, listen);
+    assert_eq!(setup.model, "mock-model");
+
+    let settings = [("max_task_requests".to_owned(), 5)].into_iter().collect();
+    config::save_settings(&path, &settings).unwrap();
+
+    let gateway = Gateway::default();
+    let state = gateway.start(&binary, &path);
+    assert!(state.running, "{state:?}");
+    assert_eq!(state.address.as_deref(), Some(listen.as_str()));
+
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .proxy(None)
+        .http_status_as_error(false)
+        .build()
+        .into();
+    let response = agent
+        .post(format!("http://{listen}/v1/chat/completions"))
+        .header("x-kestrel-task-id", "desktop-test")
+        .header("authorization", "Bearer sk-desktop-secret")
+        .send("{}")
+        .unwrap();
+    assert_eq!(response.status(), 200);
+
+    let status = gateway.status().unwrap().unwrap();
+    assert_eq!(status["config"]["max_task_requests"], 5);
+    assert_eq!(status["tasks"][0]["id"], "desktop-test");
+    assert_eq!(status["tasks"][0]["requests"]["remaining"], 4);
+    assert_eq!(status["recent_requests"][0]["status"], 200);
+    assert!(!status.to_string().contains("sk-desktop-secret"));
+
+    let stopped = gateway.stop();
+    assert!(!stopped.running);
+    assert!(gateway.status().unwrap().is_none());
+}
+
+#[test]
+fn start_reports_port_in_use_and_bad_upstream() {
+    let Some(binary) = binary() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("kestrel.env");
+    let busy = TcpListener::bind("127.0.0.1:0").unwrap();
+    let listen = busy.local_addr().unwrap().to_string();
+    gateway::init(&binary, &path, "http://127.0.0.1:9", &listen, "m").unwrap();
+
+    let gateway = Gateway::default();
+    let state = gateway.start(&binary, &path);
+    assert!(!state.running);
+    assert!(
+        state.error.as_deref().unwrap().contains("already in use"),
+        "{state:?}"
+    );
+
+    let error = gateway::init(&binary, &path, "http://127.0.0.1:9/v1", &listen, "m").unwrap_err();
+    assert!(error.contains("drop the trailing /v1"), "{error}");
+}

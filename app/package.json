@@ -1,0 +1,23 @@
+{
+  "name": "kestrel-desktop",
+  "private": true,
+  "version": "0.1.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --config ui/vite.config.js",
+    "build": "vite build --config ui/vite.config.js",
+    "test": "vitest run",
+    "screenshots": "node tests/screenshots.mjs",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
+    "jsdom": "26.1.0",
+    "puppeteer-core": "24.10.0",
+    "vite": "6.3.5",
+    "vitest": "3.2.4"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0"
+  }
+}

@@ -1,0 +1,230 @@
+import { createBridge } from "./bridge.js";
+import { bytes, clock, ms, percent, uptime } from "./format.js";
+import { LOCALES, initialLocale, saveLocale, translate } from "./i18n.js";
+import { snippets } from "./snippets.js";
+
+const SETTINGS = [
+  ["max_request_bytes", "maxRequestBytes", 1048576],
+  ["max_task_requests", "maxTaskRequests", 32],
+  ["max_task_input_bytes", "maxTaskInputBytes", 8388608],
+  ["duplicate_window_ms", "duplicateWindowMs", 2000],
+  ["max_identical_requests", "maxIdenticalRequests", 3],
+  ["max_attempts", "maxAttempts", 1],
+  ["retries", "retries", 0],
+];
+
+function escape(text) {
+  return String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+export function createApp(root, { bridge = createBridge(), storage = globalThis.localStorage, languages, pollMs = 1000 } = {}) {
+  const app = {
+    locale: initialLocale(storage, languages),
+    tab: "dashboard",
+    setup: null,
+    gateway: { running: false, address: null, error: null },
+    status: null,
+    notice: null,
+    busy: false,
+    timer: null,
+  };
+  const t = (key, vars) => translate(app.locale, key, vars);
+
+  function header() {
+    const g = app.gateway;
+    const state = app.busy ? t("starting") : g.running ? t("running", { address: g.address }) : t("stopped");
+    return `
+      <header class="bar">
+        <div class="brand"><img src="logo-mark.svg" alt="" width="28" height="28"><span>${t("appName")}</span></div>
+        <nav class="tabs" role="tablist">
+          ${["dashboard", "setup", "settings"].map((tab) => `<button role="tab" data-tab="${tab}" aria-selected="${app.tab === tab}">${t(tab === "dashboard" ? "tabDashboard" : tab === "setup" ? "tabSetup" : "tabSettings")}</button>`).join("")}
+        </nav>
+        <div class="controls">
+          <span class="pill ${g.running ? "ok" : "off"}" data-testid="gateway-state">${escape(state)}</span>
+          <button class="primary" data-action="toggle" ${app.busy || !app.setup?.configured ? "disabled" : ""}>${g.running ? t("stop") : t("start")}</button>
+          <label class="lang">${t("language")}
+            <select data-action="locale">${LOCALES.map((l) => `<option value="${l}" ${l === app.locale ? "selected" : ""}>${l === "en" ? "English" : "简体中文"}</option>`).join("")}</select>
+          </label>
+        </div>
+      </header>`;
+  }
+
+  function wizard() {
+    const s = app.setup ?? {};
+    return `
+      <section class="card wizard" data-testid="wizard">
+        <h1>${t("wizardTitle")}</h1>
+        <p class="muted">${t("wizardIntro")}</p>
+        <form data-form="setup">
+          <label>${t("upstreamUrl")}<input name="upstream" type="url" required placeholder="https://api.anthropic.com" value="${escape(s.upstream ?? "")}"></label>
+          <label>${t("listenAddress")}<input name="listen" required value="${escape(s.listen ?? "127.0.0.1:8787")}"></label>
+          <label>${t("model")}<input name="model" required value="${escape(s.model ?? "gpt-5.5")}"></label>
+          <button class="primary" type="submit">${t("saveAndContinue")}</button>
+        </form>
+      </section>`;
+  }
+
+  function connect() {
+    const s = app.setup;
+    return `
+      <section class="card" data-testid="connect">
+        <h2>${t("connectTitle")}</h2>
+        <p class="muted">${t("connectIntro")}</p>
+        <div class="snippets">
+          ${snippets({ listen: s.listen, model: s.model, configDir: s.configDir }).map((snip) => `
+            <article class="snippet">
+              <header><strong>${snip.title}</strong><span class="muted">${snip.note}</span>
+                <button data-copy="${snip.id}">${t("copy")}</button></header>
+              <pre><code data-code="${snip.id}">${escape(snip.code)}</code></pre>
+            </article>`).join("")}
+        </div>
+      </section>`;
+  }
+
+  function dashboard() {
+    const st = app.status;
+    if (!app.gateway.running || !st) return `<section class="card empty" data-testid="not-running"><p>${t("gatewayNotRunning")}</p></section>${connect()}`;
+    const up = st.upstream ?? {};
+    const upText = up.reachable === true ? t("reachable") : up.reachable === false ? t("unreachable") : t("unknown");
+    const lat = st.latency ?? {};
+    const tiles = `
+      <div class="tiles">
+        <div class="tile" data-testid="upstream"><span class="label">${t("upstream")}</span>
+          <strong class="${up.reachable === false ? "bad" : up.reachable ? "good" : ""}">${upText}</strong>
+          <span class="muted mono">${escape(st.config.upstream)}</span>
+          <span class="muted">${up.reachable ? t("connectTime", { ms: up.connect_ms }) : escape(up.error ?? "")}</span></div>
+        <div class="tile" data-testid="latency"><span class="label">${t("latency")}</span>
+          <strong>${lat.samples ? t("latencyValue", { p50: ms(lat.p50_ms), p99: ms(lat.p99_ms) }) : "–"}</strong>
+          <span class="muted">${lat.samples ? `${lat.samples} ${t("requests")}` : t("noSamples")}</span></div>
+        <div class="tile"><span class="label">${t("uptime")}</span><strong>${uptime(st.uptime_s)}</strong>
+          <span class="muted mono">kestrel ${escape(st.version)} · ${escape(st.config.listen)}</span></div>
+      </div>`;
+    const tasks = st.tasks.length
+      ? st.tasks.map((task) => {
+          const bar = (b, label, fmt) => {
+            const p = percent(b.used, b.limit);
+            return `<div class="budget"><div class="budget-head"><span>${label}</span><span class="mono">${fmt(b.used)} / ${fmt(b.limit)} · ${t("remaining", { n: fmt(b.remaining) })}</span></div>
+              <div class="meter" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100"><span class="${p >= 100 ? "full" : p >= 80 ? "warn" : ""}" style="width:${p}%"></span></div></div>`;
+          };
+          return `<article class="task" data-testid="task"><h3 class="mono">${escape(task.id)}</h3>
+            ${bar(task.requests, t("requests"), (n) => String(n))}${bar(task.input_bytes, t("inputBytes"), bytes)}</article>`;
+        }).join("")
+      : `<p class="muted">${t("noTasks")}</p>`;
+    const rows = st.recent_requests.slice().reverse().map((r) => `
+      <tr class="${r.blocked ? "blocked" : ""}" data-testid="request-row">
+        <td class="mono">${clock(r.time_unix_ms)}</td><td class="mono">${escape(r.method)}</td><td class="mono path">${escape(r.path)}</td>
+        <td class="mono">${r.status}</td><td class="mono">${ms(r.duration_ms)}</td>
+        <td>${r.blocked ? `<span class="reason">${escape(t("blocked", { reason: r.reason }))}</span>` : t("forwarded")}</td></tr>`).join("");
+    return `${tiles}
+      <section class="card"><h2>${t("tasks")}</h2><div class="tasks">${tasks}</div></section>
+      <section class="card"><h2>${t("recent")}</h2>
+        ${rows ? `<div class="scroll"><table><thead><tr><th>${t("colTime")}</th><th>${t("colMethod")}</th><th>${t("colPath")}</th><th>${t("colStatus")}</th><th>${t("colDuration")}</th><th>${t("colResult")}</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">${t("noRequests")}</p>`}
+      </section>`;
+  }
+
+  function settings() {
+    const values = app.setup?.settings ?? {};
+    return `
+      <section class="card" data-testid="settings">
+        <h2>${t("settingsTitle")}</h2><p class="muted">${t("settingsIntro")}</p>
+        <form data-form="settings" class="grid-form">
+          ${SETTINGS.map(([name, label, def]) => `<label>${t(label)}<input name="${name}" type="number" min="0" step="1" value="${escape(values[name] ?? def)}"></label>`).join("")}
+          <button class="primary" type="submit">${t("saveSettings")}</button>
+        </form>
+      </section>`;
+  }
+
+  function render() {
+    document.documentElement.lang = app.locale;
+    const body = !app.setup?.configured ? wizard() : app.tab === "setup" ? connect() : app.tab === "settings" ? settings() : dashboard();
+    const notice = app.notice ? `<div class="notice ${app.notice.kind}" role="status">${escape(app.notice.text)}</div>` : "";
+    root.innerHTML = `${header()}<main>${notice}${body}</main>`;
+  }
+
+  async function refresh() {
+    try {
+      app.gateway = await bridge.invoke("gateway_state");
+      app.status = app.gateway.running ? await bridge.invoke("gateway_status") : null;
+      if (app.gateway.error) app.notice = { kind: "error", text: t("errorPrefix", { message: app.gateway.error }) };
+    } catch (err) {
+      app.notice = { kind: "error", text: t("errorPrefix", { message: err.message ?? err }) };
+    }
+    render();
+  }
+
+  root.addEventListener("click", async (event) => {
+    const target = event.target.closest("button");
+    if (!target) return;
+    if (target.dataset.tab) {
+      app.tab = target.dataset.tab;
+      app.notice = null;
+      render();
+    } else if (target.dataset.action === "toggle") {
+      app.busy = true;
+      render();
+      try {
+        app.gateway = await bridge.invoke(app.gateway.running ? "stop_gateway" : "start_gateway");
+        app.notice = app.gateway.error ? { kind: "error", text: t("errorPrefix", { message: app.gateway.error }) } : null;
+      } catch (err) {
+        app.notice = { kind: "error", text: t("errorPrefix", { message: err.message ?? err }) };
+      }
+      app.busy = false;
+      await refresh();
+    } else if (target.dataset.copy) {
+      const code = root.querySelector(`[data-code="${target.dataset.copy}"]`).textContent;
+      await globalThis.navigator?.clipboard?.writeText(code).catch(() => {});
+      target.textContent = t("copied");
+    }
+  });
+
+  root.addEventListener("change", (event) => {
+    if (event.target.dataset.action === "locale") {
+      app.locale = event.target.value;
+      saveLocale(app.locale, storage);
+      render();
+    }
+  });
+
+  root.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const data = Object.fromEntries(new FormData(form));
+    try {
+      if (form.dataset.form === "setup") {
+        const result = await bridge.invoke("save_setup", { setup: data });
+        app.setup = await bridge.invoke("load_setup");
+        app.tab = "setup";
+        app.notice = { kind: "ok", text: t("saved", { path: result.path }) };
+      } else {
+        const settings = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Number(v)]));
+        await bridge.invoke("save_settings", { settings });
+        app.setup = await bridge.invoke("load_setup");
+        app.notice = { kind: "ok", text: t("restartToApply") };
+      }
+    } catch (err) {
+      app.notice = { kind: "error", text: t("errorPrefix", { message: err.message ?? err }) };
+    }
+    render();
+  });
+
+  app.start = async () => {
+    app.setup = await bridge.invoke("load_setup");
+    await refresh();
+    if (pollMs) app.timer = setInterval(refresh, pollMs);
+  };
+  app.stop = () => clearInterval(app.timer);
+  app.render = render;
+  app.refresh = refresh;
+  return app;
+}
+
+if (typeof window !== "undefined" && document.getElementById("app") && !globalThis.__KESTREL_NO_AUTOSTART__) {
+  const params = new URLSearchParams(location.search);
+  const app = createApp(document.getElementById("app"), {
+    languages: params.get("lang") ? [params.get("lang")] : undefined,
+    storage: params.get("lang") ? null : globalThis.localStorage,
+    pollMs: params.has("static") ? 0 : 1000,
+  });
+  if (params.get("tab")) app.tab = params.get("tab");
+  app.start();
+}
