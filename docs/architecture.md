@@ -1,7 +1,7 @@
 # Architecture
 
 Kestrel runs as one process with one configured HTTP(S) upstream. It listens on
-`127.0.0.1:0` by default and logs the bound address to stderr.
+`127.0.0.1:8787` by default and logs the bound address to stderr.
 
 1. `GET /healthz` and `HEAD /healthz` are served locally. The endpoint reports process liveness and makes no upstream request.
 2. For proxy requests, Kestrel checks the request-body byte limit before forwarding. It tracks exact duplicates within a configurable window. Requests with `X-Kestrel-Task-Id` also draw from an in-memory request-count and input-byte budget scoped to the task ID and the client's credentials (`Authorization` and `x-api-key`).

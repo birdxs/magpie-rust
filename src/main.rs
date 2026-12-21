@@ -1,3 +1,4 @@
+mod setup;
 mod sse;
 mod task;
 mod usage;
@@ -6,6 +7,7 @@ use std::{
     collections::HashMap,
     error::Error,
     net::SocketAddr,
+    process::ExitCode,
     sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -18,15 +20,26 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, error::ErrorKind};
 use futures_util::{Stream, StreamExt, pin_mut};
 use http_body_util::LengthLimitError;
 use reqwest::Url;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
+const QUICK_START: &str = "\
+Quick start:
+  kestrel init --upstream http://127.0.0.1:8080   # writes the config file and client snippets
+  kestrel serve                                   # listens on 127.0.0.1:8787
+  ANTHROPIC_BASE_URL=http://127.0.0.1:8787 claude
+
+Settings come from flags, then KESTREL_* environment variables, then the
+config file (KESTREL_CONFIG, default ~/.config/kestrel/kestrel.env).";
+
+/// Local gateway for Claude Code, Codex, and OpenCode: request budgets,
+/// duplicate-request blocking, and SSE stream checks in front of one upstream.
 #[derive(Parser)]
-#[command(version)]
+#[command(version, after_help = QUICK_START)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -34,27 +47,41 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Run the gateway in the foreground.
+    #[command(after_help = QUICK_START)]
     Serve(Config),
+    /// Write a config file plus Codex and OpenCode snippets that point at Kestrel.
+    Init(setup::Init),
 }
 
 #[derive(Args)]
 struct Config {
-    #[arg(long, env = "KESTREL_LISTEN", default_value = "127.0.0.1:0")]
+    /// Address to listen on. Keep it on 127.0.0.1: Kestrel has no client authentication.
+    #[arg(long, env = "KESTREL_LISTEN", default_value = "127.0.0.1:8787")]
     listen: SocketAddr,
+    /// Base URL of the OpenAI- or Anthropic-compatible API, without /v1
+    /// (for example https://api.anthropic.com or http://127.0.0.1:8080).
     #[arg(long, env = "KESTREL_UPSTREAM", value_parser = upstream_url)]
     upstream: Url,
+    /// Largest request body, in bytes, forwarded in a single request.
     #[arg(long, env = "KESTREL_MAX_REQUEST_BYTES", default_value_t = 1_048_576, value_parser = clap::value_parser!(u64).range(1..=67_108_864))]
     max_request_bytes: u64,
+    /// Requests allowed per X-Kestrel-Task-Id.
     #[arg(long, env = "KESTREL_MAX_TASK_REQUESTS", default_value_t = 32, value_parser = clap::value_parser!(u32).range(1..))]
     max_task_requests: u32,
+    /// Total request-body bytes allowed per X-Kestrel-Task-Id.
     #[arg(long, env = "KESTREL_MAX_TASK_INPUT_BYTES", default_value_t = 8_388_608, value_parser = clap::value_parser!(u64).range(1..=1_099_511_627_776))]
     max_task_input_bytes: u64,
+    /// Window for counting identical requests, in milliseconds. 0 disables duplicate blocking.
     #[arg(long, env = "KESTREL_DUPLICATE_WINDOW_MS", default_value_t = 2_000)]
     duplicate_window_ms: u64,
+    /// Identical requests allowed inside the duplicate window.
     #[arg(long, env = "KESTREL_MAX_IDENTICAL_REQUESTS", default_value_t = 3, value_parser = clap::value_parser!(u32).range(1..))]
     max_identical_requests: u32,
+    /// Upper bound on connection attempts per request.
     #[arg(long, env = "KESTREL_MAX_ATTEMPTS", default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=10))]
     max_attempts: u32,
+    /// Retries after an upstream connection failure. HTTP errors are never retried.
     #[arg(long, env = "KESTREL_RETRIES", default_value_t = 0, value_parser = clap::value_parser!(u32).range(0..=9))]
     retries: u32,
 }
@@ -68,7 +95,16 @@ fn upstream_url(input: &str) -> Result<Url, String> {
         || url.query().is_some()
         || url.fragment().is_some()
     {
-        return Err("expected an HTTP(S) base URL without credentials, query, or fragment".into());
+        return Err(
+            "expected an http:// or https:// base URL such as http://127.0.0.1:8080, without credentials, query, or fragment"
+                .into(),
+        );
+    }
+    if url.path().trim_end_matches('/').ends_with("/v1") {
+        return Err(format!(
+            "drop the trailing /v1: clients already send /v1/... paths, so use {}",
+            url.as_str().trim_end_matches('/').trim_end_matches("/v1")
+        ));
     }
     Ok(url)
 }
@@ -80,10 +116,73 @@ struct Gateway {
     recent: Mutex<HashMap<[u8; 32], (Instant, u32)>>,
 }
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn Error>> {
-    let Command::Serve(config) = Cli::parse().command;
-    let listener = tokio::net::TcpListener::bind(config.listen).await?;
+fn main() -> ExitCode {
+    let config = match setup::load() {
+        Ok(config) => config,
+        Err(err) => return fatal(&err),
+    };
+    let config_file = config.map(|(path, settings)| {
+        for (key, value) in settings {
+            // SAFETY: no other threads exist yet; the runtime starts below.
+            unsafe { std::env::set_var(key, value) };
+        }
+        path
+    });
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(err)
+            if err.kind() == ErrorKind::MissingRequiredArgument
+                && err.to_string().contains("--upstream") =>
+        {
+            let place = setup::config_path().map_or_else(
+                || "a config file".to_owned(),
+                |path| path.display().to_string(),
+            );
+            return fatal(&format!(
+                "no upstream configured. Run `kestrel init --upstream <URL>` to write {place}, \
+                 or pass --upstream <URL>, or set KESTREL_UPSTREAM."
+            ));
+        }
+        Err(err) => err.exit(),
+    };
+    match cli.command {
+        Command::Init(args) => match setup::init(args) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => fatal(&err),
+        },
+        Command::Serve(config) => {
+            let runtime = tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .build()
+                .expect("tokio runtime");
+            match runtime.block_on(serve(config, config_file)) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(err) => fatal(&err.to_string()),
+            }
+        }
+    }
+}
+
+fn fatal(message: &str) -> ExitCode {
+    eprintln!("kestrel: {message}");
+    ExitCode::FAILURE
+}
+
+async fn serve(
+    config: Config,
+    config_file: Option<std::path::PathBuf>,
+) -> Result<(), Box<dyn Error>> {
+    let listener = match tokio::net::TcpListener::bind(config.listen).await {
+        Ok(listener) => listener,
+        Err(err) if err.kind() == std::io::ErrorKind::AddrInUse => {
+            return Err(format!(
+                "{} is already in use, probably by another kestrel. Stop it, or pick a free port with --listen 127.0.0.1:<port> (or KESTREL_LISTEN).",
+                config.listen
+            )
+            .into());
+        }
+        Err(err) => return Err(format!("cannot listen on {}: {err}", config.listen).into()),
+    };
     let client = reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
@@ -96,16 +195,55 @@ async fn main() -> Result<(), Box<dyn Error>> {
         tasks: Arc::default(),
         recent: Mutex::new(HashMap::new()),
     });
+    let address = listener.local_addr()?;
     eprintln!(
         "{}",
-        json!({"event": "listening", "address": listener.local_addr()?})
+        json!({
+            "event": "listening",
+            "address": address,
+            "upstream": state.config.upstream.as_str(),
+            "config_file": config_file,
+            "message": format!(
+                "Kestrel is forwarding http://{address} to {}. Point clients at http://{address}.",
+                state.config.upstream.as_str().trim_end_matches('/')
+            ),
+        })
     );
+    tokio::spawn(probe_upstream(state.config.upstream.clone()));
     let app = Router::new()
         .route("/healthz", get(|| async { "ok\n" }))
         .fallback(proxy)
         .with_state(state);
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+/// Warns once at startup if nothing accepts TCP connections at the upstream.
+async fn probe_upstream(upstream: Url) {
+    let Some(host) = upstream.host_str() else {
+        return;
+    };
+    let host = host
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .to_owned();
+    let port = upstream.port_or_known_default().unwrap_or(80);
+    let connect = tokio::net::TcpStream::connect((host.as_str(), port));
+    let reason = match tokio::time::timeout(Duration::from_secs(3), connect).await {
+        Ok(Ok(_)) => return,
+        Ok(Err(err)) => err.to_string(),
+        Err(_) => "timed out after 3 s".to_owned(),
+    };
+    eprintln!(
+        "{}",
+        json!({
+            "event": "upstream_unreachable",
+            "upstream": upstream.as_str(),
+            "message": format!(
+                "cannot reach {host}:{port} ({reason}). Requests will fail with 502 upstream_connect_failed until it is running; check --upstream."
+            ),
+        })
+    );
 }
 
 fn log(route: &str, status: StatusCode, estimate: u64, attempts: u32, reason: Option<&str>) {

@@ -6,7 +6,7 @@
 
 ![Kestrel console (demo data)](assets/console.svg)
 
-- **Local only by default.** It binds to `127.0.0.1:0`, runs as a single binary, and has no GUI. It never starts a model.
+- **Local only by default.** It binds to `127.0.0.1:8787`, runs as a single binary, and has no GUI. It never starts a model.
 - **Budget guardrails.** It sets per-request and per-task caps on request-body bytes and request count, and over-budget requests get a `400` whose `error.message` says which flag to change, plus `reason`, `estimate`, and `limit`.
 - **Duplicate blocking.** Identical requests that repeat inside a time window are rejected before they reach the upstream.
 - **Stream protection.** SSE events are forwarded in their original byte order. A `tool_calls` finish that has no tool deltas, or an upstream disconnect, ends the stream with an error instead of a silent success.
@@ -46,7 +46,7 @@ See [deployment](docs/deployment.md) for release installation, containers, and h
 
 | CLI flag | Env var | Default |
 | --- | --- | --- |
-| `--listen` | `KESTREL_LISTEN` | `127.0.0.1:0` |
+| `--listen` | `KESTREL_LISTEN` | `127.0.0.1:8787` |
 | `--upstream` | `KESTREL_UPSTREAM` | required |
 | `--max-request-bytes` | `KESTREL_MAX_REQUEST_BYTES` | 1,048,576 |
 | `--max-task-requests` | `KESTREL_MAX_TASK_REQUESTS` | 32 |

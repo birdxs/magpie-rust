@@ -58,9 +58,17 @@ impl Gateway {
         ] {
             process.env_remove(key);
         }
+        // Never pick up the developer's real config file, and never fight over port 8787.
+        process.env("KESTREL_CONFIG", "/nonexistent/kestrel.env");
+        let listen: &[&str] = if args.contains(&"--listen") {
+            &[]
+        } else {
+            &["--listen", "127.0.0.1:0"]
+        };
         let mut process = process
             .arg("serve")
             .args(upstream)
+            .args(listen)
             .args(args)
             .envs(env.iter().copied())
             .stderr(Stdio::piped())
@@ -766,4 +774,149 @@ async fn rejections_tell_the_client_what_to_change_and_not_to_retry() {
                 .contains("--upstream")
         );
     }
+}
+
+/// Runs the binary to completion with a private HOME and no KESTREL_* settings.
+fn run_cli(home: &std::path::Path, args: &[&str]) -> std::process::Output {
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_kestrel"));
+    for (key, _) in std::env::vars() {
+        if key.starts_with("KESTREL_") || key == "XDG_CONFIG_HOME" {
+            command.env_remove(key);
+        }
+    }
+    command.env("HOME", home).args(args).output().unwrap()
+}
+
+fn temp_home(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("kestrel-test-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn first_run_errors_say_what_to_do() {
+    let home = temp_home("first-run");
+    let missing = run_cli(&home, &["serve"]);
+    assert!(!missing.status.success());
+    let stderr = String::from_utf8_lossy(&missing.stderr);
+    assert!(stderr.contains("kestrel init --upstream"), "{stderr}");
+    assert!(stderr.contains("KESTREL_UPSTREAM"), "{stderr}");
+
+    let v1 = run_cli(&home, &["serve", "--upstream", "http://127.0.0.1:9/v1"]);
+    let stderr = String::from_utf8_lossy(&v1.stderr);
+    assert!(stderr.contains("so use http://127.0.0.1:9"), "{stderr}");
+
+    let help = run_cli(&home, &["--help"]);
+    let stdout = String::from_utf8_lossy(&help.stdout);
+    for text in ["init", "Quick start", "ANTHROPIC_BASE_URL"] {
+        assert!(stdout.contains(text), "{stdout}");
+    }
+
+    let busy = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = busy.local_addr().unwrap().to_string();
+    let in_use = run_cli(
+        &home,
+        &[
+            "serve",
+            "--upstream",
+            "http://127.0.0.1:9",
+            "--listen",
+            &address,
+        ],
+    );
+    assert!(!in_use.status.success());
+    let stderr = String::from_utf8_lossy(&in_use.stderr);
+    assert!(stderr.contains("already in use"), "{stderr}");
+    assert!(stderr.contains("--listen"), "{stderr}");
+}
+
+#[tokio::test]
+async fn init_writes_config_that_serve_and_clients_use() {
+    let home = temp_home("init");
+    let upstream_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let upstream = format!("http://{}/prefix", upstream_listener.local_addr().unwrap());
+    let _server = tokio::spawn(async move {
+        axum::serve(upstream_listener, Router::new().fallback(mock))
+            .await
+            .unwrap();
+    });
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let listen = format!("127.0.0.1:{port}");
+    let output = run_cli(
+        &home,
+        &[
+            "init",
+            "--upstream",
+            &upstream,
+            "--listen",
+            &listen,
+            "--model",
+            "mock-model",
+        ],
+    );
+    assert!(output.status.success(), "{output:?}");
+    let dir = home.join(".config/kestrel");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains(&format!("ANTHROPIC_BASE_URL=http://{listen} claude")));
+    let codex = std::fs::read_to_string(dir.join("codex.config.toml")).unwrap();
+    assert!(codex.contains(&format!("base_url = \"http://{listen}/v1\"")));
+    assert!(codex.contains("wire_api = \"responses\""));
+    let opencode: Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("opencode.json")).unwrap()).unwrap();
+    assert_eq!(
+        opencode["provider"]["kestrel"]["options"]["baseURL"],
+        format!("http://{listen}/v1")
+    );
+    assert_eq!(opencode["model"], "kestrel/mock-model");
+
+    let again = run_cli(&home, &["init", "--upstream", &upstream]);
+    assert!(!again.status.success());
+    assert!(String::from_utf8_lossy(&again.stderr).contains("--force"));
+
+    // `kestrel serve` with no flags picks up the generated file.
+    let mut process = Command::new(env!("CARGO_BIN_EXE_kestrel"));
+    for (key, _) in std::env::vars() {
+        if key.starts_with("KESTREL_") || key == "XDG_CONFIG_HOME" {
+            process.env_remove(key);
+        }
+    }
+    let mut process = process
+        .env("HOME", &home)
+        .arg("serve")
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    let mut events = BufReader::new(process.stderr.take().unwrap()).lines();
+    let ready = next_event(&mut events).await;
+    assert_eq!(ready["address"], listen);
+    assert!(
+        ready["config_file"]
+            .as_str()
+            .unwrap()
+            .ends_with("kestrel.env")
+    );
+    let response = client()
+        .post(format!("http://{listen}/v1/chat/completions?q=1"))
+        .bearer_auth("sk-mock")
+        .body("{}")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+}
+
+#[tokio::test]
+async fn warns_at_startup_when_upstream_is_unreachable() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let dead = format!("http://{}", listener.local_addr().unwrap());
+    drop(listener);
+    let mut gateway = Gateway::start_with(&dead, &[]).await;
+    let warning = event_kind(&mut gateway.events, "upstream_unreachable").await;
+    assert!(warning["message"].as_str().unwrap().contains("--upstream"));
 }

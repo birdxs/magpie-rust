@@ -163,7 +163,7 @@ footer p { margin: .25rem 0; }
       <div class="card">
         <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="6" y="12" width="16" height="12" rx="2" fill="none" stroke="#e3b341" stroke-width="2"/><path d="M9 12V9a5 5 0 0 1 10 0v3" fill="none" stroke="#e3b341" stroke-width="2"/></svg>
         <h3>Local privacy boundary</h3>
-        <p>Binds <code>127.0.0.1:0</code> by default. Logs leave out bodies, prompts, model text, query strings, <code>Authorization</code>, <code>x-api-key</code> and raw task IDs. No telemetry.</p>
+        <p>Binds <code>127.0.0.1:8787</code> by default. Logs leave out bodies, prompts, model text, query strings, <code>Authorization</code>, <code>x-api-key</code> and raw task IDs. No telemetry.</p>
       </div>
     </div>
   </section>
@@ -206,7 +206,7 @@ curl --fail http://127.0.0.1:8787/healthz</code></pre>
       <table>
         <thead><tr><th scope="col">Flag</th><th scope="col">Env var</th><th scope="col">Default</th></tr></thead>
         <tbody>
-          <tr><td><code>--listen</code></td><td><code>KESTREL_LISTEN</code></td><td><code>127.0.0.1:0</code></td></tr>
+          <tr><td><code>--listen</code></td><td><code>KESTREL_LISTEN</code></td><td><code>127.0.0.1:8787</code></td></tr>
           <tr><td><code>--upstream</code></td><td><code>KESTREL_UPSTREAM</code></td><td>required</td></tr>
           <tr><td><code>--max-request-bytes</code></td><td><code>KESTREL_MAX_REQUEST_BYTES</code></td><td>1,048,576</td></tr>
           <tr><td><code>--max-task-requests</code></td><td><code>KESTREL_MAX_TASK_REQUESTS</code></td><td>32</td></tr>
@@ -246,7 +246,7 @@ curl --fail http://127.0.0.1:8787/healthz</code></pre>
     <h2 id="privacy-h">Privacy boundary and limits</h2>
     <div class="two">
       <ul class="facts">
-        <li>Listens on <code>127.0.0.1:0</code> unless you set <code>--listen</code>.</li>
+        <li>Listens on <code>127.0.0.1:8787</code> unless you set <code>--listen</code>.</li>
         <li>Does not read key files. The client's <code>Authorization</code> or <code>x-api-key</code> header is forwarded to the upstream as-is.</li>
         <li>Does not log full prompts, request bodies, model text, query strings, <code>Authorization</code>, <code>x-api-key</code> or raw task IDs.</li>
         <li>Talks only to the <code>--upstream</code> address. No telemetry.</li>

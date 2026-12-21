@@ -65,7 +65,7 @@ kestrel serve
 
 | CLI 参数 | 环境变量 | 默认值 |
 | --- | --- | --- |
-| `--listen` | `KESTREL_LISTEN` | `127.0.0.1:0` |
+| `--listen` | `KESTREL_LISTEN` | `127.0.0.1:8787` |
 | `--upstream` | `KESTREL_UPSTREAM` | 必填 |
 | `--max-request-bytes` | `KESTREL_MAX_REQUEST_BYTES` | 1,048,576 |
 | `--max-task-requests` | `KESTREL_MAX_TASK_REQUESTS` | 32 |
@@ -87,7 +87,7 @@ curl -s http://127.0.0.1:8787/v1/chat/completions \
 
 ## 默认本机绑定
 
-默认监听 `127.0.0.1:0`，只接受本机连接，端口由系统分配。如需监听其他地址，必须显式设置 `--listen`。网关本身没有鉴权，绑定到非回环地址前请自行评估风险。
+默认监听 `127.0.0.1:8787`，只接受本机连接。端口被占用时会提示改用 `--listen`；传 `--listen 127.0.0.1:0` 可让系统分配端口。如需监听其他地址，必须显式设置 `--listen`。网关本身没有鉴权，绑定到非回环地址前请自行评估风险。
 
 ## 隐私边界
 
