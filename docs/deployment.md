@@ -71,5 +71,5 @@ Workflow artifacts and a passing CI run are both separate from publication.
 ## Host the static site
 
 Publish the contents of `site/` as the hosting root or a subdirectory.
-`index.html` and `styles.css` require no build step or runtime. To preview
+`index.html` is self-contained (inline CSS and SVG) and needs no build step or runtime. The `Pages` workflow deploys `site/` plus `assets/social-preview.png` when GitHub Pages is set to use GitHub Actions. To preview
 locally, run `python3 -m http.server --bind 127.0.0.1 --directory site 8000`.

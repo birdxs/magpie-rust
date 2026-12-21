@@ -2,7 +2,7 @@
 
 **A local Rust gateway for OpenAI-compatible APIs that enforces request budgets, blocks runaway duplicate requests, and guards SSE streams.**
 
-[中文文档](README.zh-CN.md) · [Offline demo](demo/index.html) · [CI](.github/workflows/ci.yml) · [MIT License](LICENSE)
+[中文文档](README.zh-CN.md) · [Website](site/index.html) · [Offline demo](demo/index.html) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases) · [CI](.github/workflows/ci.yml) · [MIT License](LICENSE)
 
 ![Kestrel console (demo data)](assets/console.svg)
 
@@ -13,13 +13,29 @@
 
 > Kestrel measures **request-body bytes**, plus model tokens when the upstream reports them. These are usage estimates for guardrails. They are not a bill or a cost figure.
 
-Kestrel is not a full replacement for Magpie. It covers local forwarding, budgets, duplicate blocking, and SSE checks, and nothing more.
+Kestrel is not a full replacement for Magpie. It covers local forwarding, budgets, duplicate blocking, and SSE checks, and nothing more. By default it listens on `127.0.0.1` only and never logs full prompts or request bodies.
 
-## Quick start
+## Install
+
+From a [GitHub Release](https://github.com/wunianze666-netizen/kestrel/releases) on Linux x86_64 or macOS arm64 (the script verifies the `.sha256` checksum and installs to `~/.local/bin`):
+
+```sh
+git clone https://github.com/wunianze666-netizen/kestrel.git && cd kestrel
+sh scripts/install.sh
+```
+
+From source:
 
 ```sh
 cargo build --release --locked
 ./target/release/kestrel serve --upstream http://127.0.0.1:8080
+```
+
+With Docker Compose (published on host loopback `127.0.0.1:8787` only):
+
+```sh
+KESTREL_UPSTREAM=http://upstream.example.invalid:8080 docker compose up --build
+curl --fail http://127.0.0.1:8787/healthz
 ```
 
 Kestrel prints the address it actually bound to as a JSON event on stderr, for example `{"event":"listening","address":"127.0.0.1:53817"}`. Point your client's base URL at that address. The client's `Authorization` header is passed through, and Kestrel does not read any key files.
@@ -57,6 +73,10 @@ cargo test --offline --locked
 ```
 
 The integration tests in `tests/gateway.rs` use localhost mock upstreams. Once dependencies are available, they need no internet connection or model.
+
+## Website
+
+The static site lives in [`site/`](site/index.html): one self-contained HTML file with inline CSS and SVG, no external fonts, scripts, or network requests. The [Pages workflow](.github/workflows/pages.yml) publishes it with [`assets/social-preview.png`](assets/social-preview.png) once GitHub Pages is enabled for the repository.
 
 ## License
 

@@ -2,26 +2,40 @@
 
 **本地运行的 Rust AI 网关，转发 OpenAI-compatible 请求，提供预算护栏、重复请求阻断和 SSE 流式协议保护。**
 
-[English](README.md) · [离线演示](demo/index.html) · [CI](.github/workflows/ci.yml) · [MIT 许可证](LICENSE)
+[English](README.md) · [官网](site/index.html) · [离线演示](demo/index.html) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases) · [CI](.github/workflows/ci.yml) · [MIT 许可证](LICENSE)
 
 ![Kestrel 控制台（演示数据）](assets/console.svg)
 
 > Kestrel 统计的是**请求体字节数**，以及上游主动报告的模型 token。这些都是用于护栏的用量估算，不是真实账单，也不代表费用。
 
-Kestrel 不是 Magpie 的完整替代品。它只覆盖本地转发、预算、重复阻断和 SSE 检查。
+Kestrel 不是 Magpie 的完整替代品。它只覆盖本地转发、预算、重复阻断和 SSE 检查。默认只监听本机 `127.0.0.1`，不记录完整 prompt 或请求体。
 
 ## 安装
 
 需要 Rust 工具链（edition 2024）和 Cargo。
 
 ```sh
-git clone <本仓库地址> kestrel && cd kestrel
+git clone https://github.com/wunianze666-netizen/kestrel.git && cd kestrel
 cargo build --release --locked
 ```
 
 也可以直接用 `cargo install --path . --locked`，把二进制装到 `~/.cargo/bin`。
 
-预编译安装、容器和健康检查见[部署说明](docs/deployment.md)，各平台的验证范围见[支持矩阵](docs/support-matrix.md)。
+Linux x86_64 和 macOS arm64 可以安装 [GitHub Release](https://github.com/wunianze666-netizen/kestrel/releases) 预编译版本，脚本会校验 `.sha256` 后装到 `~/.local/bin`：
+
+```sh
+sh scripts/install.sh          # 最新版本
+sh scripts/install.sh v0.1.0   # 指定版本
+```
+
+Docker Compose 只在宿主机回环地址 `127.0.0.1:8787` 上发布端口：
+
+```sh
+KESTREL_UPSTREAM=http://upstream.example.invalid:8080 docker compose up --build
+curl --fail http://127.0.0.1:8787/healthz
+```
+
+更多预编译安装、容器和健康检查细节见[部署说明](docs/deployment.md)，各平台的验证范围见[支持矩阵](docs/support-matrix.md)。
 
 ## 最小命令
 
@@ -106,3 +120,7 @@ cargo test --offline --locked
 ```
 
 `tests/gateway.rs` 中的集成测试只连接本机 mock 上游。依赖下载后，测试不需要互联网或模型。
+
+## 官网
+
+静态官网在 [`site/`](site/index.html)，是单个内嵌 CSS/SVG 的 HTML 文件，不加载外部字体、脚本或发起网络请求。仓库启用 GitHub Pages 后，[Pages workflow](.github/workflows/pages.yml) 会连同 [`assets/social-preview.png`](assets/social-preview.png) 一起发布。
