@@ -24,9 +24,11 @@ cargo build --release --locked
 Linux x86_64 和 macOS arm64 可以安装 [GitHub Release](https://github.com/wunianze666-netizen/kestrel/releases) 预编译版本，脚本会校验 `.sha256` 后装到 `~/.local/bin`：
 
 ```sh
-sh scripts/install.sh          # 最新版本
-sh scripts/install.sh v0.1.1   # 指定版本
+curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh             # 最新版本
+curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh -s v0.1.1  # 指定版本
 ```
+
+如果提示 `~/.local/bin` 不在 `PATH` 中，按提示执行那行 `export PATH=...`。
 
 Docker Compose 只在宿主机回环地址 `127.0.0.1:8787` 上发布端口：
 
@@ -40,20 +42,15 @@ curl --fail http://127.0.0.1:8787/healthz
 ## 最小命令
 
 ```sh
-./target/release/kestrel serve --upstream http://127.0.0.1:8080
+kestrel init --upstream http://127.0.0.1:8080   # 写入 ~/.config/kestrel/kestrel.env 和 Codex、OpenCode 配置
+kestrel serve                                   # 监听 http://127.0.0.1:8787
 ```
 
-启动后 stderr 会输出实际监听地址，例如：
-
-```json
-{"event":"listening","address":"127.0.0.1:53817"}
-```
-
-把客户端的 base URL 指向该地址即可。客户端路径和查询串会接在上游基地址之后。
+把客户端的 base URL 指向 `http://127.0.0.1:8787`（Codex 和 OpenCode 用 `http://127.0.0.1:8787/v1`）。三种客户端的具体配置见 [README.md](README.md#3-point-your-agent-at-kestrel)。上游地址不要带 `/v1`，客户端路径和查询串会接在上游基地址之后。
 
 ## 配置示例
 
-参数可以用 CLI 传入，也可以用环境变量：
+参数优先级为 CLI 参数、`KESTREL_*` 环境变量、配置文件（`$KESTREL_CONFIG`，默认 `~/.config/kestrel/kestrel.env`）：
 
 ```sh
 export KESTREL_UPSTREAM=http://127.0.0.1:8080

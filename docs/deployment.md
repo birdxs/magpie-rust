@@ -15,7 +15,8 @@ On Windows, the executable is `target\release\kestrel.exe`.
 ## Install a GitHub Release
 
 Once a version is available under [GitHub Releases](https://github.com/wunianze666-netizen/kestrel/releases),
-run `sh scripts/install.sh` from the checkout on Linux x86_64 or macOS arm64.
+run `curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh`
+(or `sh scripts/install.sh` from a checkout) on Linux x86_64 or macOS arm64.
 Pass a release tag to select a version, or let the script use the latest
 published version. It checks the downloaded archive against its matching
 `.sha256` file before installing to `~/.local/bin/kestrel`. Set
@@ -33,7 +34,8 @@ checksum file before extracting with `Expand-Archive` and running
 This example assumes a mock upstream listening on port 8080.
 
 ```sh
-kestrel serve --listen 127.0.0.1:8787 --upstream http://127.0.0.1:8080
+kestrel init --upstream http://127.0.0.1:8080
+kestrel serve
 curl --fail http://127.0.0.1:8787/healthz
 ```
 
