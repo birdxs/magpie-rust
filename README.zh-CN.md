@@ -25,7 +25,7 @@ Linux x86_64 和 macOS arm64 可以安装 [GitHub Release](https://github.com/wu
 
 ```sh
 sh scripts/install.sh          # 最新版本
-sh scripts/install.sh v0.1.0   # 指定版本
+sh scripts/install.sh v0.1.1   # 指定版本
 ```
 
 Docker Compose 只在宿主机回环地址 `127.0.0.1:8787` 上发布端口：
