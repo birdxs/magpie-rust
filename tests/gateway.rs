@@ -1,0 +1,653 @@
+use std::{net::SocketAddr, process::Stdio, time::Duration};
+
+use axum::{
+    Json, Router,
+    body::{Body, Bytes, to_bytes},
+    extract::Request,
+    http::{StatusCode, header},
+    response::{IntoResponse, Response},
+};
+use futures_util::StreamExt;
+use serde_json::{Value, json};
+use tokio::{
+    io::{AsyncBufReadExt, BufReader, Lines},
+    net::TcpListener,
+    process::{Child, ChildStderr, Command},
+    task::JoinHandle,
+    time::{sleep, timeout},
+};
+
+struct Gateway {
+    address: SocketAddr,
+    events: Lines<BufReader<ChildStderr>>,
+    _process: Child,
+    _upstream: Option<JoinHandle<()>>,
+}
+
+impl Gateway {
+    async fn start(args: &[&str]) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let upstream = format!("http://{}/prefix", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            axum::serve(listener, Router::new().fallback(mock))
+                .await
+                .unwrap();
+        });
+        let mut gateway = Self::start_with(&upstream, args).await;
+        gateway._upstream = Some(server);
+        gateway
+    }
+
+    async fn start_with(upstream: &str, args: &[&str]) -> Self {
+        Self::launch(&["--upstream", upstream], args, &[]).await
+    }
+
+    async fn launch(upstream: &[&str], args: &[&str], env: &[(&str, &str)]) -> Self {
+        let mut process = Command::new(env!("CARGO_BIN_EXE_kestrel"));
+        // Exercise CLI defaults independently of settings in the caller's shell.
+        for key in [
+            "KESTREL_LISTEN",
+            "KESTREL_UPSTREAM",
+            "KESTREL_MAX_REQUEST_BYTES",
+            "KESTREL_MAX_TASK_REQUESTS",
+            "KESTREL_MAX_TASK_INPUT_BYTES",
+            "KESTREL_DUPLICATE_WINDOW_MS",
+            "KESTREL_MAX_IDENTICAL_REQUESTS",
+            "KESTREL_MAX_ATTEMPTS",
+            "KESTREL_RETRIES",
+        ] {
+            process.env_remove(key);
+        }
+        let mut process = process
+            .arg("serve")
+            .args(upstream)
+            .args(args)
+            .envs(env.iter().copied())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+        let mut events = BufReader::new(process.stderr.take().unwrap()).lines();
+        let ready = next_event(&mut events).await;
+        assert_eq!(ready["event"], "listening");
+        Self {
+            address: ready["address"].as_str().unwrap().parse().unwrap(),
+            events,
+            _process: process,
+            _upstream: None,
+        }
+    }
+
+    fn url(&self, path: &str) -> String {
+        format!("http://{}{path}", self.address)
+    }
+}
+
+impl Drop for Gateway {
+    fn drop(&mut self) {
+        if let Some(upstream) = &self._upstream {
+            upstream.abort();
+        }
+    }
+}
+
+async fn next_event(events: &mut Lines<BufReader<ChildStderr>>) -> Value {
+    let line = timeout(Duration::from_secs(5), events.next_line())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    serde_json::from_str(&line).unwrap_or_else(|err| panic!("{err}: {line}"))
+}
+
+async fn event_kind(events: &mut Lines<BufReader<ChildStderr>>, kind: &str) -> Value {
+    loop {
+        let event = next_event(events).await;
+        if event["event"] == kind {
+            return event;
+        }
+    }
+}
+
+const SSE_FIRST: &str = ": mock\r\nevent: message\r\ndata: {\"choices\":[{\"index\":0,\r\ndata: \"delta\":{\"tool_calls\":[{\"id\":\"call_1\"}]}}]}\r\n\r\n";
+const SSE_FINISH: &str = "data: {\"choices\":[{\"index\":0,\"finish_reason\":\"tool_calls\"}]}\n\n";
+const SSE_DONE: &str = "data: [DONE]\r\r";
+
+const USAGE_JSON: &str = r#"{"choices":[{"message":{"content":"private model text"}}],"usage":{"prompt_tokens":9,"completion_tokens":4,"total_tokens":13}}"#;
+const USAGE_SSE: &str = concat!(
+    "data: {\"choices\":[{\"delta\":{\"content\":\"private model text\"}}],\"usage\":null}\n\n",
+    "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\n",
+    "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\n",
+    "data: [DONE]\n\n",
+);
+
+async fn mock(request: Request) -> Response {
+    assert!(!request.headers().contains_key("x-kestrel-task-id"));
+    match request.uri().path() {
+        "/prefix/v1/chat/completions" => {
+            let (parts, body) = request.into_parts();
+            let body = to_bytes(body, 65536).await.unwrap();
+            let _: Value = serde_json::from_slice(&body).unwrap();
+            (
+                StatusCode::CREATED,
+                [
+                    (
+                        "x-mock-auth",
+                        parts.headers[header::AUTHORIZATION].to_str().unwrap(),
+                    ),
+                    ("x-mock-query", parts.uri.query().unwrap()),
+                    ("content-type", "application/json"),
+                ],
+                body,
+            )
+                .into_response()
+        }
+        "/prefix/usage-json" => {
+            ([(header::CONTENT_TYPE, "application/json")], USAGE_JSON).into_response()
+        }
+        "/prefix/usage-sse" => sse(Body::from(USAGE_SSE)),
+        "/prefix/sse" => {
+            let chunks = SSE_FIRST
+                .as_bytes()
+                .chunks(7)
+                .chain([SSE_FINISH.as_bytes(), SSE_DONE.as_bytes()]);
+            let stream = futures_util::stream::iter(
+                chunks.map(|chunk| Ok::<_, std::io::Error>(Bytes::from_static(chunk))),
+            );
+            sse(Body::from_stream(stream))
+        }
+        "/prefix/immediate-empty-tool" => sse(Body::from(format!("{SSE_FINISH}{SSE_DONE}"))),
+        "/prefix/coalesced-empty-tool" => {
+            sse(Body::from(format!("data: {{}}\n\n{SSE_FINISH}{SSE_DONE}")))
+        }
+        "/prefix/empty-tool" | "/prefix/wrong-choice" | "/prefix/disconnect" => {
+            let path = request.uri().path().to_owned();
+            let stream = async_stream::stream! {
+                let first = if path.ends_with("wrong-choice") {
+                    SSE_FIRST
+                } else {
+                    "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"before failure\"}}]}\n\n"
+                };
+                yield Ok(Bytes::from_static(first.as_bytes()));
+                sleep(Duration::from_millis(30)).await;
+                if path.ends_with("disconnect") {
+                    yield Err(std::io::Error::other("mock disconnected"));
+                } else if path.ends_with("wrong-choice") {
+                    yield Ok(Bytes::from_static(b"data: {\"choices\":[{\"index\":1,\"finish_reason\":\"tool_calls\"}]}\n\n"));
+                } else {
+                    yield Ok(Bytes::from_static(SSE_FINISH.as_bytes()));
+                }
+                yield Ok(Bytes::from_static(SSE_DONE.as_bytes()));
+            };
+            sse(Body::from_stream(stream))
+        }
+        "/prefix/error" => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            [("retry-after", "5")],
+            Json(json!({"error": "mock unavailable"})),
+        )
+            .into_response(),
+        _ => StatusCode::NO_CONTENT.into_response(),
+    }
+}
+
+fn sse(body: Body) -> Response {
+    (
+        [(header::CONTENT_TYPE, "text/event-stream; charset=utf-8")],
+        body,
+    )
+        .into_response()
+}
+
+fn client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .unwrap()
+}
+
+#[tokio::test]
+async fn forwards_json_and_defaults_to_loopback() {
+    let mut gateway = Gateway::start(&[]).await;
+    assert!(gateway.address.ip().is_loopback());
+    assert_ne!(gateway.address.port(), 0);
+
+    let request = r#"{ "messages": [{"role":"user","content":"private mock prompt"}] }"#;
+    let response = client()
+        .post(gateway.url("/v1/chat/completions?mock=yes"))
+        .bearer_auth("mock")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(request)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+    assert_eq!(response.headers()["x-mock-auth"], "Bearer mock");
+    assert_eq!(response.headers()["x-mock-query"], "mock=yes");
+    assert_eq!(
+        response.headers()["x-kestrel-estimate-bytes"],
+        request.len().to_string()
+    );
+    assert_eq!(response.text().await.unwrap(), request);
+    let event = event_kind(&mut gateway.events, "request").await;
+    assert_eq!(event["route"], "/v1/chat/completions");
+    assert_eq!(event["estimate_bytes"], request.len());
+    assert_eq!(event["status"], 201);
+    assert!(!event.to_string().contains("private mock prompt"));
+}
+
+#[tokio::test]
+async fn forwards_sse_bytes_in_order() {
+    let gateway = Gateway::start(&[]).await;
+    let response = client().get(gateway.url("/sse")).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.text().await.unwrap(),
+        format!("{SSE_FIRST}{SSE_FINISH}{SSE_DONE}")
+    );
+}
+
+#[tokio::test]
+async fn blocks_repeated_requests() {
+    let mut gateway = Gateway::start(&[
+        "--max-identical-requests",
+        "2",
+        "--duplicate-window-ms",
+        "5000",
+    ])
+    .await;
+    let client = client();
+    for _ in 0..2 {
+        assert_eq!(
+            client
+                .post(gateway.url("/repeat"))
+                .body("{}")
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::NO_CONTENT
+        );
+        assert_eq!(
+            event_kind(&mut gateway.events, "request").await["attempts"],
+            1
+        );
+    }
+    for _ in 0..2 {
+        let response = client
+            .post(gateway.url("/repeat"))
+            .body("{}")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(
+            response.json::<Value>().await.unwrap()["error"],
+            json!({
+                "reason": "duplicate_request", "estimate": 3, "limit": 2, "unit": "requests",
+            })
+        );
+        let event = event_kind(&mut gateway.events, "request").await;
+        assert_eq!(event["attempts"], 0);
+        assert_eq!(event["estimate_bytes"], 2);
+    }
+    assert_eq!(
+        client
+            .post(gateway.url("/repeat"))
+            .body("{ }")
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+}
+
+#[tokio::test]
+async fn blocks_sized_and_chunked_bodies_over_budget() {
+    let gateway = Gateway::start(&["--max-request-bytes", "2"]).await;
+    let client = client();
+    assert_eq!(
+        client
+            .post(gateway.url("/budget"))
+            .body("{}")
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    let body = futures_util::stream::iter([
+        Ok::<_, std::io::Error>(Bytes::from_static(b"{ ")),
+        Ok(Bytes::from_static(b"}")),
+    ]);
+    for body in [reqwest::Body::from("{ }"), reqwest::Body::wrap_stream(body)] {
+        let response = client
+            .post(gateway.url("/budget"))
+            .body(body)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(
+            response.json::<Value>().await.unwrap()["error"],
+            json!({
+                "reason": "request_bytes_exceeded", "estimate": 3, "limit": 2, "unit": "bytes",
+            })
+        );
+    }
+}
+
+#[tokio::test]
+async fn fails_empty_tool_completion_and_propagates_upstream_disconnect() {
+    let mut gateway = Gateway::start(&["--retries", "3", "--max-attempts", "4"]).await;
+    let client = client();
+    for (path, reason) in [
+        ("/empty-tool", "empty_tool_calls"),
+        ("/immediate-empty-tool", "empty_tool_calls"),
+        ("/coalesced-empty-tool", "empty_tool_calls"),
+        ("/wrong-choice", "empty_tool_calls"),
+        ("/disconnect", "upstream_body_error"),
+    ] {
+        let response = client.get(gateway.url(path)).send().await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let mut stream = response.bytes_stream();
+        let mut data = Vec::new();
+        loop {
+            match stream.next().await {
+                Some(Ok(chunk)) => data.extend_from_slice(&chunk),
+                Some(Err(_)) => break,
+                None => panic!("expected a body error on {path}"),
+            }
+        }
+        let data = String::from_utf8(data).unwrap();
+        if path == "/immediate-empty-tool" {
+            assert!(data.is_empty());
+        } else {
+            assert!(data.starts_with("data: ") || data.starts_with(": mock"));
+        }
+        assert!(!data.contains("finish_reason"));
+        assert!(!data.contains("[DONE]"));
+        assert_eq!(
+            event_kind(&mut gateway.events, "request").await["attempts"],
+            1
+        );
+        let failure = event_kind(&mut gateway.events, "request").await;
+        assert_eq!(failure["reason"], reason);
+        assert_eq!(failure["attempts"], 1);
+        let usage = event_kind(&mut gateway.events, "response_usage").await;
+        assert_eq!(usage["complete"], false);
+        assert_eq!(usage["output_bytes"], data.len());
+    }
+}
+
+#[tokio::test]
+async fn preserves_upstream_http_error_with_retries_enabled() {
+    let mut gateway = Gateway::start(&["--max-attempts", "3", "--retries", "2"]).await;
+    let response = client().get(gateway.url("/error")).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(response.headers()["retry-after"], "5");
+    assert_eq!(
+        response.json::<Value>().await.unwrap(),
+        json!({"error": "mock unavailable"})
+    );
+    assert_eq!(
+        event_kind(&mut gateway.events, "request").await["attempts"],
+        1
+    );
+}
+
+#[tokio::test]
+async fn connection_retries_obey_attempt_budget() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let upstream = format!("http://{}", listener.local_addr().unwrap());
+    drop(listener);
+    for (args, attempts) in [
+        (&[][..], 1),
+        (&["--max-attempts", "2", "--retries", "5"][..], 2),
+    ] {
+        let gateway = Gateway::start_with(&upstream, args).await;
+        let response = client().get(gateway.url("/")).send().await.unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+        assert_eq!(
+            response.json::<Value>().await.unwrap()["error"],
+            json!({
+                "reason": "upstream_connect_failed", "estimate": attempts, "limit": attempts, "unit": "attempts",
+            })
+        );
+    }
+}
+
+#[tokio::test]
+async fn configures_upstream_and_budget_from_environment() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let upstream = format!("http://{}/prefix", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        axum::serve(listener, Router::new().fallback(mock))
+            .await
+            .unwrap();
+    });
+    let mut gateway = Gateway::launch(
+        &[],
+        &["--listen", "127.0.0.1:0"],
+        &[
+            ("KESTREL_UPSTREAM", &upstream),
+            ("KESTREL_MAX_REQUEST_BYTES", "2"),
+        ],
+    )
+    .await;
+    gateway._upstream = Some(server);
+    let client = client();
+    let short = client
+        .post(gateway.url("/budget"))
+        .body("{}")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(short.status(), StatusCode::NO_CONTENT);
+    assert_eq!(short.headers()["x-kestrel-limit-bytes"], "2");
+    let long = client
+        .post(gateway.url("/budget"))
+        .body("{ }")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(long.status(), StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[tokio::test]
+async fn rejects_cumulative_task_input_and_keeps_unused_budget() {
+    let gateway = Gateway::start(&[
+        "--max-task-input-bytes",
+        "5",
+        "--max-identical-requests",
+        "1",
+    ])
+    .await;
+    let client = client();
+    let url = gateway.url("/budget");
+    for task in ["first", "second"] {
+        let response = client
+            .post(&url)
+            .header("x-kestrel-task-id", task)
+            .body("{ }")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        assert_eq!(response.headers()["x-kestrel-task-requests"], "1");
+        assert_eq!(response.headers()["x-kestrel-task-input-bytes"], "3");
+    }
+    let rejected = client
+        .post(&url)
+        .header("x-kestrel-task-id", "first")
+        .body("{ }")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(rejected.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(
+        rejected.json::<Value>().await.unwrap()["error"],
+        json!({
+            "reason": "task_input_bytes_exceeded", "estimate": 6, "limit": 5, "unit": "bytes"
+        })
+    );
+
+    let passed = client
+        .post(&url)
+        .header("x-kestrel-task-id", "first")
+        .body("{}")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(passed.status(), StatusCode::NO_CONTENT);
+    assert_eq!(passed.headers()["x-kestrel-task-requests"], "2");
+    assert_eq!(passed.headers()["x-kestrel-task-input-bytes"], "5");
+
+    let duplicate = || {
+        client
+            .post(&url)
+            .header("x-kestrel-task-id", "third")
+            .body("{}")
+            .send()
+    };
+    assert_eq!(duplicate().await.unwrap().status(), StatusCode::NO_CONTENT);
+    let blocked = duplicate().await.unwrap();
+    assert_eq!(blocked.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(
+        blocked.json::<Value>().await.unwrap()["error"]["reason"],
+        "duplicate_request"
+    );
+    let remainder = client
+        .post(&url)
+        .header("x-kestrel-task-id", "third")
+        .body("{ }")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(remainder.status(), StatusCode::NO_CONTENT);
+    assert_eq!(remainder.headers()["x-kestrel-task-requests"], "2");
+    assert_eq!(remainder.headers()["x-kestrel-task-input-bytes"], "5");
+
+    let invalid = client
+        .post(&url)
+        .header("x-kestrel-task-id", "bad id")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        invalid.json::<Value>().await.unwrap()["error"]["reason"],
+        "invalid_task_id"
+    );
+}
+
+#[tokio::test]
+async fn task_admission_is_atomic_and_scoped_to_authorization() {
+    let gateway = Gateway::start(&["--max-task-requests", "2", "--duplicate-window-ms", "0"]).await;
+    let client = client();
+    let requests = (0..12).map(|index| {
+        client
+            .post(gateway.url("/budget"))
+            .header("x-kestrel-task-id", "same-id")
+            .bearer_auth(if index % 2 == 0 {
+                "client-a"
+            } else {
+                "client-b"
+            })
+            .body("{}")
+            .send()
+    });
+    let mut admitted = [Vec::new(), Vec::new()];
+    for (index, response) in futures_util::future::join_all(requests)
+        .await
+        .into_iter()
+        .enumerate()
+    {
+        let response = response.unwrap();
+        match response.status() {
+            StatusCode::NO_CONTENT => {
+                admitted[index % 2].push(
+                    response.headers()["x-kestrel-task-requests"]
+                        .to_str()
+                        .unwrap()
+                        .to_owned(),
+                );
+            }
+            StatusCode::TOO_MANY_REQUESTS => {
+                assert_eq!(
+                    response.json::<Value>().await.unwrap()["error"],
+                    json!({
+                        "reason": "task_requests_exceeded", "estimate": 3, "limit": 2, "unit": "requests",
+                    })
+                );
+            }
+            other => panic!("unexpected status: {other}"),
+        }
+    }
+    for counts in &mut admitted {
+        counts.sort();
+        assert_eq!(counts, &["1", "2"]);
+    }
+}
+
+#[tokio::test]
+async fn measures_response_bytes_and_reported_tokens_in_json_and_sse() {
+    let mut gateway = Gateway::start(&[]).await;
+    let client = client();
+    let mut task_number = None;
+    for (path, payload, tokens, cumulative) in [
+        (
+            "/usage-json",
+            USAGE_JSON,
+            json!({"input": 9, "output": 4, "total": 13}),
+            json!({"input": 9, "output": 4, "total": 13}),
+        ),
+        (
+            "/usage-sse",
+            USAGE_SSE,
+            json!({"input": 3, "output": 2, "total": 5}),
+            json!({"input": 12, "output": 6, "total": 18}),
+        ),
+    ] {
+        let response = client
+            .get(gateway.url(path))
+            .header("x-kestrel-task-id", "private-task")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.text().await.unwrap(), payload);
+        let usage = event_kind(&mut gateway.events, "response_usage").await;
+        assert_eq!(usage["output_bytes"], payload.len());
+        assert_eq!(usage["model_tokens"], tokens);
+        assert_eq!(usage["complete"], true);
+        assert_eq!(usage["task"]["model_tokens"], cumulative);
+        assert_eq!(
+            usage["task"]["output_bytes"],
+            if path == "/usage-json" {
+                USAGE_JSON.len()
+            } else {
+                USAGE_JSON.len() + USAGE_SSE.len()
+            }
+        );
+        let number = usage["task"]["number"].as_u64();
+        assert!(number.is_some());
+        if let Some(previous) = task_number {
+            assert_eq!(number, Some(previous));
+        }
+        task_number = number;
+        assert!(!usage.to_string().contains("private"));
+    }
+
+    let response = client.get(gateway.url("/error")).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let bytes = response.bytes().await.unwrap();
+    let usage = event_kind(&mut gateway.events, "response_usage").await;
+    assert_eq!(usage["output_bytes"], bytes.len());
+    assert_eq!(
+        usage["model_tokens"],
+        json!({"input": null, "output": null, "total": null})
+    );
+    assert_eq!(usage["task"], Value::Null);
+}

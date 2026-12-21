@@ -1,3 +1,61 @@
-# kestrel
+# Kestrel
 
-Initial project scaffold.
+**A local Rust gateway for OpenAI-compatible APIs that enforces request budgets, blocks runaway duplicate requests, and guards SSE streams.**
+
+[中文文档](README.zh-CN.md) · [Offline demo](demo/index.html) · [CI](.github/workflows/ci.yml) · [MIT License](LICENSE)
+
+![Kestrel console (demo data)](assets/console.svg)
+
+- **Local only by default.** It binds to `127.0.0.1:0`, runs as a single binary, and has no GUI. It never starts a model.
+- **Budget guardrails.** It sets per-request and per-task caps on request-body bytes and request count, and over-budget requests get a `429` with `reason`, `estimate`, and `limit`.
+- **Duplicate blocking.** Identical requests that repeat inside a time window are rejected before they reach the upstream.
+- **Stream protection.** SSE events are forwarded in their original byte order. A `tool_calls` finish that has no tool deltas, or an upstream disconnect, ends the stream with an error instead of a silent success.
+
+> Kestrel measures **request-body bytes**, plus model tokens when the upstream reports them. These are usage estimates for guardrails. They are not a bill or a cost figure.
+
+Kestrel is not a full replacement for Magpie. It covers local forwarding, budgets, duplicate blocking, and SSE checks, and nothing more.
+
+## Quick start
+
+```sh
+./scripts/install.sh            # cargo build --release --locked
+./target/release/kestrel serve --upstream http://127.0.0.1:8080
+```
+
+Kestrel prints the address it actually bound to as a JSON event on stderr, for example `{"event":"listening","address":"127.0.0.1:53817"}`. Point your client's base URL at that address. The client's `Authorization` header is passed through, and Kestrel does not read any key files.
+
+## Configuration
+
+| CLI flag | Env var | Default |
+| --- | --- | --- |
+| `--listen` | `KESTREL_LISTEN` | `127.0.0.1:0` |
+| `--upstream` | `KESTREL_UPSTREAM` | required |
+| `--max-request-bytes` | `KESTREL_MAX_REQUEST_BYTES` | 1,048,576 |
+| `--max-task-requests` | `KESTREL_MAX_TASK_REQUESTS` | 32 |
+| `--max-task-input-bytes` | `KESTREL_MAX_TASK_INPUT_BYTES` | 8,388,608 |
+| `--duplicate-window-ms` | `KESTREL_DUPLICATE_WINDOW_MS` | 2,000 (0 disables) |
+| `--max-identical-requests` | `KESTREL_MAX_IDENTICAL_REQUESTS` | 3 |
+| `--max-attempts` | `KESTREL_MAX_ATTEMPTS` | 1 |
+| `--retries` | `KESTREL_RETRIES` | 0 |
+
+To get a cross-request budget, send `X-Kestrel-Task-Id: <1-64 chars of [A-Za-z0-9._-]>`. Tasks are isolated by both the ID and the `Authorization` header. The full behavior reference, privacy boundary, and limitations are in [README.zh-CN.md](README.zh-CN.md).
+
+## Behavior summary
+
+- Forwarded responses carry `x-kestrel-estimate-bytes` and `x-kestrel-limit-bytes`, and task requests also carry `x-kestrel-task-requests` and `x-kestrel-task-input-bytes`.
+- Rejections use `429` with these reasons: `request_bytes_exceeded`, `task_requests_exceeded`, `task_input_bytes_exceeded`, `duplicate_request`, and `duplicate_tracker_capacity`.
+- Only connection failures are retried, bounded by both `--max-attempts` and `1 + --retries`. Once they are exhausted, Kestrel returns `502`. Upstream HTTP errors pass through unchanged, and a stream is never retried after it starts.
+- The stderr JSON logs (`request`, `response_usage`) omit query strings, bodies, `Authorization`, raw task IDs, and model text.
+- All state lives in process memory, with at most 4096 tasks and 4096 active duplicate digests, and it resets on restart.
+
+## Tests
+
+```sh
+cargo test --offline --locked
+```
+
+The 11 integration tests in `tests/gateway.rs` talk only to a mock upstream on localhost. They need no network and no model.
+
+## License
+
+[MIT](LICENSE)

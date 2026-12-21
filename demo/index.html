@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kestrel 控制台 · 演示数据</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--fg:#c9d1d9;--dim:#8b949e;--ok:#3fb950;--warn:#d29922;--err:#f85149;--info:#58a6ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  header{display:flex;align-items:center;gap:16px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+  header h1{margin:0;font-size:16px;color:#f0f6fc}
+  .badge{margin-left:auto;padding:3px 10px;border:1px solid var(--warn);color:var(--warn);border-radius:12px;font-weight:700}
+  .cmd{color:var(--dim)}
+  main{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px 20px;max-width:1200px;margin:auto}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+  section h2{margin:0 0 10px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+  .wide{grid-column:1/-1}
+  .bar{height:12px;background:#21262d;border-radius:6px;overflow:hidden;margin:4px 0 12px}
+  .bar>i{display:block;height:100%}
+  .row{display:flex;justify-content:space-between}
+  table{width:100%;border-collapse:collapse}
+  td,th{text-align:left;padding:4px 6px;border-bottom:1px solid #21262d}
+  th{color:var(--dim);font-weight:400}
+  .s200{color:var(--ok)}.s429,.s502{color:var(--err)}
+  pre{margin:0;white-space:pre-wrap;word-break:break-all}
+  .ev{color:var(--info)}.drop{color:var(--err);text-decoration:line-through}.abort{color:var(--err)}
+  #log div{padding:2px 0;border-bottom:1px dashed #21262d}
+  button{background:#21262d;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;cursor:pointer}
+  footer{padding:10px 20px 20px;color:var(--dim);text-align:center}
+  @media(max-width:800px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Kestrel</h1>
+  <span class="cmd">kestrel serve --upstream http://127.0.0.1:8080 → listening 127.0.0.1:53817</span>
+  <span class="badge" id="demo-badge">演示数据 · DEMO DATA</span>
+</header>
+<main>
+  <section>
+    <h2>预算 Budget · task <span id="task-id"></span></h2>
+    <div id="budget"></div>
+    <p class="cmd">单位为请求体字节和请求次数，是护栏用的估算，不是账单。</p>
+  </section>
+  <section>
+    <h2>重复请求阻断 Duplicate blocking</h2>
+    <table><thead><tr><th>t (ms)</th><th>digest</th><th>状态</th><th>reason</th></tr></thead><tbody id="dups"></tbody></table>
+    <p class="cmd">窗口 2000 ms，同摘要最多 3 次（默认配置）。</p>
+  </section>
+  <section class="wide">
+    <h2>SSE 流式保护 Stream protection <button id="replay">重放</button></h2>
+    <pre id="sse"></pre>
+  </section>
+  <section class="wide">
+    <h2>事件日志 stderr JSON</h2>
+    <div id="log"></div>
+  </section>
+</main>
+<footer>本页所有数值均为内嵌的演示数据，用于说明行为，不代表性能测试结果或节省金额。页面不发起任何网络请求。</footer>
+<script>
+// 演示数据 (static, illustrative only)
+const DEMO = {
+  task: "refactor-42",
+  budget: [
+    {label: "task requests", used: 32, limit: 32},
+    {label: "task input bytes", used: 1552384, limit: 8388608},
+    {label: "last request bytes", used: 412, limit: 1048576}
+  ],
+  dups: [
+    {t: 0, d: "9f3c…a1", s: 200, r: ""},
+    {t: 340, d: "9f3c…a1", s: 200, r: ""},
+    {t: 710, d: "9f3c…a1", s: 200, r: ""},
+    {t: 1020, d: "9f3c…a1", s: 429, r: "duplicate_request"},
+    {t: 2450, d: "9f3c…a1", s: 200, r: ""}
+  ],
+  sse: [
+    {k: "ok", t: 'data: {"choices":[{"index":0,"delta":{"content":"Plan: "}}]}'},
+    {k: "ok", t: 'data: {"choices":[{"index":0,"delta":{"content":"read src/main.rs"}}]}'},
+    {k: "drop", t: 'data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}'},
+    {k: "abort", t: "✖ finish_reason=tool_calls 但没有工具增量 → 丢弃结束事件，以响应体错误中断连接"}
+  ],
+  log: [
+    {event: "listening", address: "127.0.0.1:53817"},
+    {event: "request", route: "/v1/chat/completions", status: 200, estimate_bytes: 412, attempts: 1, reason: null},
+    {event: "response_usage", route: "/v1/chat/completions", status: 200, output_bytes: 2210, model_tokens: {input: 96, output: 41, total: 137}, complete: true},
+    {event: "request", route: "/v1/chat/completions", status: 429, estimate_bytes: 412, attempts: 0, reason: "duplicate_request"},
+    {event: "request", route: "/v1/chat/completions", status: 429, estimate_bytes: 388, attempts: 0, reason: "task_requests_exceeded"},
+    {event: "request", route: "/v1/chat/completions", status: 502, estimate_bytes: 390, attempts: 1, reason: "upstream_connect_failed"},
+    {event: "response_usage", route: "/v1/chat/completions", status: 200, output_bytes: 1873, model_tokens: {input: null, output: null, total: null}, complete: false}
+  ]
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+$("task-id").textContent = DEMO.task;
+$("budget").innerHTML = DEMO.budget.map(b => {
+  const pct = Math.min(100, b.used / b.limit * 100);
+  const color = pct >= 100 ? "var(--err)" : pct > 75 ? "var(--warn)" : "var(--ok)";
+  return `<div class="row"><span>${esc(b.label)}</span><span>${b.used.toLocaleString()} / ${b.limit.toLocaleString()}</span></div>
+          <div class="bar"><i style="width:${Math.max(pct,1)}%;background:${color}"></i></div>`;
+}).join("");
+$("dups").innerHTML = DEMO.dups.map(d =>
+  `<tr><td>${d.t}</td><td>${esc(d.d)}</td><td class="s${d.s}">${d.s}</td><td>${esc(d.r)}</td></tr>`).join("");
+$("log").innerHTML = DEMO.log.map(e => {
+  const cls = e.status >= 400 ? "s429" : e.event === "listening" ? "ev" : "s200";
+  return `<div class="${cls}">${esc(JSON.stringify(e))}</div>`;
+}).join("");
+let timer;
+function replay(){
+  clearInterval(timer); $("sse").innerHTML = ""; let i = 0;
+  timer = setInterval(() => {
+    if (i >= DEMO.sse.length) return clearInterval(timer);
+    const l = DEMO.sse[i++];
+    $("sse").insertAdjacentHTML("beforeend", `<div class="${l.k === "ok" ? "ev" : l.k}">${esc(l.t)}</div>`);
+  }, 600);
+}
+$("replay").onclick = replay; replay();
+</script>
+</body>
+</html>

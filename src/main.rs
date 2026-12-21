@@ -1,0 +1,482 @@
+mod sse;
+mod task;
+mod usage;
+
+use std::{
+    collections::HashMap,
+    error::Error,
+    net::SocketAddr,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+
+use axum::{
+    Json, Router,
+    body::{Body, Bytes, to_bytes},
+    extract::{Request, State},
+    http::{HeaderMap, Method, StatusCode, header},
+    response::{IntoResponse, Response},
+};
+use clap::{Args, Parser, Subcommand};
+use futures_util::{Stream, StreamExt, pin_mut};
+use http_body_util::LengthLimitError;
+use reqwest::Url;
+use serde_json::json;
+use sha2::{Digest, Sha256};
+
+#[derive(Parser)]
+#[command(version)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    Serve(Config),
+}
+
+#[derive(Args)]
+struct Config {
+    #[arg(long, env = "KESTREL_LISTEN", default_value = "127.0.0.1:0")]
+    listen: SocketAddr,
+    #[arg(long, env = "KESTREL_UPSTREAM", value_parser = upstream_url)]
+    upstream: Url,
+    #[arg(long, env = "KESTREL_MAX_REQUEST_BYTES", default_value_t = 1_048_576, value_parser = clap::value_parser!(u64).range(1..=67_108_864))]
+    max_request_bytes: u64,
+    #[arg(long, env = "KESTREL_MAX_TASK_REQUESTS", default_value_t = 32, value_parser = clap::value_parser!(u32).range(1..))]
+    max_task_requests: u32,
+    #[arg(long, env = "KESTREL_MAX_TASK_INPUT_BYTES", default_value_t = 8_388_608, value_parser = clap::value_parser!(u64).range(1..=1_099_511_627_776))]
+    max_task_input_bytes: u64,
+    #[arg(long, env = "KESTREL_DUPLICATE_WINDOW_MS", default_value_t = 2_000)]
+    duplicate_window_ms: u64,
+    #[arg(long, env = "KESTREL_MAX_IDENTICAL_REQUESTS", default_value_t = 3, value_parser = clap::value_parser!(u32).range(1..))]
+    max_identical_requests: u32,
+    #[arg(long, env = "KESTREL_MAX_ATTEMPTS", default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=10))]
+    max_attempts: u32,
+    #[arg(long, env = "KESTREL_RETRIES", default_value_t = 0, value_parser = clap::value_parser!(u32).range(0..=9))]
+    retries: u32,
+}
+
+fn upstream_url(input: &str) -> Result<Url, String> {
+    let url = Url::parse(input).map_err(|err| err.to_string())?;
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err("expected an HTTP(S) base URL without credentials, query, or fragment".into());
+    }
+    Ok(url)
+}
+
+struct Gateway {
+    config: Config,
+    client: reqwest::Client,
+    tasks: Arc<task::Ledger>,
+    recent: Mutex<HashMap<[u8; 32], (Instant, u32)>>,
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn Error>> {
+    let Command::Serve(config) = Cli::parse().command;
+    let listener = tokio::net::TcpListener::bind(config.listen).await?;
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .retry(reqwest::retry::never())
+        .connect_timeout(Duration::from_secs(10))
+        .build()?;
+    let state = Arc::new(Gateway {
+        config,
+        client,
+        tasks: Arc::default(),
+        recent: Mutex::new(HashMap::new()),
+    });
+    eprintln!(
+        "{}",
+        json!({"event": "listening", "address": listener.local_addr()?})
+    );
+    axum::serve(listener, Router::new().fallback(proxy).with_state(state)).await?;
+    Ok(())
+}
+
+fn log(route: &str, status: StatusCode, estimate: u64, attempts: u32, reason: Option<&str>) {
+    let time = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    eprintln!(
+        "{}",
+        json!({
+            "event": "request",
+            "time_unix_ms": time.as_millis(),
+            "route": route,
+            "status": status.as_u16(),
+            "estimate_bytes": estimate,
+            "attempts": attempts,
+            "reason": reason,
+        })
+    );
+}
+
+fn failure(status: StatusCode, reason: &str, estimate: u64, limit: u64, unit: &str) -> Response {
+    (
+        status,
+        Json(json!({"error": {
+            "reason": reason, "estimate": estimate, "limit": limit, "unit": unit,
+        }})),
+    )
+        .into_response()
+}
+
+fn body_failure(
+    route: &str,
+    status: StatusCode,
+    reason: &str,
+    estimate: u64,
+    limit: u64,
+) -> Response {
+    log(route, status, estimate, 0, Some(reason));
+    failure(status, reason, estimate, limit, "bytes")
+}
+
+impl Gateway {
+    fn duplicate_key(
+        &self,
+        method: &Method,
+        uri: &str,
+        headers: &HeaderMap,
+        body: &Bytes,
+        task: Option<&[u8; 32]>,
+    ) -> Option<[u8; 32]> {
+        (self.config.duplicate_window_ms != 0).then(|| {
+            digest(&[
+                method.as_str().as_bytes(),
+                uri.as_bytes(),
+                headers
+                    .get(header::AUTHORIZATION)
+                    .map_or(&[][..], |value| value.as_bytes()),
+                task.map_or(&[][..], |key| key.as_slice()),
+                body.as_ref(),
+            ])
+        })
+    }
+
+    fn check_duplicate(&self, key: Option<[u8; 32]>) -> Result<(), task::Rejection> {
+        let Some(key) = key else { return Ok(()) };
+        let now = Instant::now();
+        let window = Duration::from_millis(self.config.duplicate_window_ms);
+        let limit = self.config.max_identical_requests;
+        let mut recent = self.recent.lock().expect("duplicate tracker poisoned");
+        recent.retain(|_, (first_seen, _)| now.saturating_duration_since(*first_seen) < window);
+        const CAPACITY: usize = 4096;
+        if recent.len() == CAPACITY && !recent.contains_key(&key) {
+            return Err((
+                "duplicate_tracker_capacity",
+                (CAPACITY + 1) as u64,
+                CAPACITY as u64,
+                "requests",
+            ));
+        }
+        let (_, seen) = recent.entry(key).or_insert((now, 0));
+        if *seen >= limit {
+            return Err((
+                "duplicate_request",
+                u64::from(*seen) + 1,
+                u64::from(limit),
+                "requests",
+            ));
+        }
+        *seen += 1;
+        Ok(())
+    }
+}
+
+fn digest(fields: &[&[u8]]) -> [u8; 32] {
+    let mut digest = Sha256::new();
+    for field in fields {
+        digest.update(field.len().to_be_bytes());
+        digest.update(field);
+    }
+    digest.finalize().into()
+}
+
+fn end_to_end(headers: &HeaderMap) -> HeaderMap {
+    let mut forwarded = headers.clone();
+    for name in headers
+        .get_all(header::CONNECTION)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+    {
+        forwarded.remove(name.trim());
+    }
+    for name in [
+        "connection",
+        "keep-alive",
+        "proxy-connection",
+        "proxy-authenticate",
+        "proxy-authorization",
+        "te",
+        "trailer",
+        "transfer-encoding",
+        "upgrade",
+    ] {
+        forwarded.remove(name);
+    }
+    forwarded
+}
+
+async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response {
+    let (parts, body) = request.into_parts();
+    let route = parts.uri.path();
+    let path = parts
+        .uri
+        .path_and_query()
+        .map_or("/", |value| value.as_str());
+    let task_key = match task::identify(&parts.headers) {
+        Ok(key) => key,
+        Err(()) => {
+            let reason = "invalid_task_id";
+            log(route, StatusCode::BAD_REQUEST, 0, 0, Some(reason));
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"error": {"reason": reason}})),
+            )
+                .into_response();
+        }
+    };
+    let limit = state.config.max_request_bytes;
+    let declared = parts
+        .headers
+        .get(header::CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok());
+    if let Some(size) = declared.filter(|size| *size > limit) {
+        return body_failure(
+            route,
+            StatusCode::TOO_MANY_REQUESTS,
+            "request_bytes_exceeded",
+            size,
+            limit,
+        );
+    }
+    let body = match to_bytes(body, limit as usize).await {
+        Ok(body) => body,
+        Err(err)
+            if err
+                .source()
+                .is_some_and(|source| source.is::<LengthLimitError>()) =>
+        {
+            return body_failure(
+                route,
+                StatusCode::TOO_MANY_REQUESTS,
+                "request_bytes_exceeded",
+                limit + 1,
+                limit,
+            );
+        }
+        Err(_) => {
+            return body_failure(
+                route,
+                StatusCode::BAD_REQUEST,
+                "request_body_error",
+                0,
+                limit,
+            );
+        }
+    };
+    let estimate = body.len() as u64;
+    let duplicate_key = state.duplicate_key(
+        &parts.method,
+        path,
+        &parts.headers,
+        &body,
+        task_key.as_ref(),
+    );
+    let ticket = match state.tasks.admit(
+        task_key,
+        estimate,
+        state.config.max_task_requests.into(),
+        state.config.max_task_input_bytes,
+        || state.check_duplicate(duplicate_key),
+    ) {
+        Ok(ticket) => ticket,
+        Err((reason, count, cap, unit)) => {
+            log(
+                route,
+                StatusCode::TOO_MANY_REQUESTS,
+                estimate,
+                0,
+                Some(reason),
+            );
+            return failure(StatusCode::TOO_MANY_REQUESTS, reason, count, cap, unit);
+        }
+    };
+
+    let url = format!(
+        "{}{}",
+        state.config.upstream.as_str().trim_end_matches('/'),
+        path
+    );
+    let mut headers = end_to_end(&parts.headers);
+    headers.remove(task::HEADER);
+    headers.remove(header::HOST);
+    headers.remove(header::CONTENT_LENGTH);
+    // Inspect SSE as plain text even if the downstream accepts compression.
+    headers.insert(header::ACCEPT_ENCODING, "identity".parse().unwrap());
+    let attempt_limit = state.config.max_attempts.min(state.config.retries + 1);
+    let mut attempts = 0;
+    let upstream = loop {
+        attempts += 1;
+        match state
+            .client
+            .request(parts.method.clone(), &url)
+            .headers(headers.clone())
+            .body(body.clone())
+            .send()
+            .await
+        {
+            Ok(response) => break response,
+            Err(err) if err.is_connect() && attempts < attempt_limit => continue,
+            Err(err) => {
+                let reason = if err.is_connect() {
+                    "upstream_connect_failed"
+                } else {
+                    "upstream_request_failed"
+                };
+                log(
+                    route,
+                    StatusCode::BAD_GATEWAY,
+                    estimate,
+                    attempts,
+                    Some(reason),
+                );
+                return failure(
+                    StatusCode::BAD_GATEWAY,
+                    reason,
+                    attempts.into(),
+                    attempt_limit.into(),
+                    "attempts",
+                );
+            }
+        }
+    };
+
+    let status = upstream.status();
+    let media_type = upstream
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    let is_sse = media_type == "text/event-stream";
+    let identity = upstream
+        .headers()
+        .get_all(header::CONTENT_ENCODING)
+        .iter()
+        .all(|value| value.as_bytes().eq_ignore_ascii_case(b"identity"));
+    if is_sse && !identity {
+        log(
+            route,
+            StatusCode::BAD_GATEWAY,
+            estimate,
+            attempts,
+            Some("unsupported_sse_encoding"),
+        );
+        return (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({"error": {"reason": "unsupported_sse_encoding"}})),
+        )
+            .into_response();
+    }
+    let mut headers = end_to_end(upstream.headers());
+    log(route, status, estimate, attempts, None);
+    let no_body = parts.method == Method::HEAD
+        || matches!(status, StatusCode::NO_CONTENT | StatusCode::NOT_MODIFIED);
+    let expected_bytes = if no_body {
+        Some(0)
+    } else if is_sse {
+        None
+    } else {
+        upstream.content_length()
+    };
+    let inspect_json =
+        !no_body && identity && (media_type == "application/json" || media_type.ends_with("+json"));
+    let report = usage::Report::new(
+        route,
+        status,
+        ticket.map(|ticket| (Arc::clone(&state.tasks), ticket)),
+        expected_bytes,
+        inspect_json,
+    );
+    let route = route.to_owned();
+    let report_error = move |reason| log(&route, status, estimate, attempts, Some(reason));
+    let body = if is_sse && !no_body {
+        // Invalid SSE terminates the response body after the original status and headers.
+        headers.remove(header::CONTENT_LENGTH);
+        response_stream(
+            sse::validated(upstream.bytes_stream(), report_error),
+            report,
+        )
+    } else {
+        response_stream(
+            upstream.bytes_stream().map(move |result| {
+                if result.is_err() {
+                    report_error("upstream_body_error");
+                }
+                result.map(usage::Chunk::from)
+            }),
+            report,
+        )
+    };
+    for name in ["x-kestrel-task-requests", "x-kestrel-task-input-bytes"] {
+        headers.remove(name);
+    }
+    if let Some(ticket) = ticket {
+        headers.insert("x-kestrel-task-requests", ticket.requests.into());
+        headers.insert("x-kestrel-task-input-bytes", ticket.input_bytes.into());
+    }
+    let mut response = Response::new(body);
+    *response.status_mut() = status;
+    *response.headers_mut() = headers;
+    response
+        .headers_mut()
+        .insert("x-kestrel-estimate-bytes", estimate.into());
+    response
+        .headers_mut()
+        .insert("x-kestrel-limit-bytes", limit.into());
+    response
+}
+
+fn response_stream<E>(
+    stream: impl Stream<Item = Result<usage::Chunk, E>> + Send + 'static,
+    mut report: usage::Report,
+) -> Body
+where
+    E: Into<axum::BoxError> + Send + 'static,
+{
+    Body::from_stream(async_stream::stream! {
+        pin_mut!(stream);
+        while let Some(result) = stream.next().await {
+            match result {
+                Ok(chunk) => {
+                    report.observe(&chunk);
+                    yield Ok(chunk.bytes);
+                }
+                Err(err) => {
+                    report.failed();
+                    // Flush earlier bytes before the body error closes the connection.
+                    tokio::task::yield_now().await;
+                    yield Err(err);
+                    return;
+                }
+            }
+        }
+        report.eof();
+    })
+}

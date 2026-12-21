@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">
+  <title>Kestrel social preview</title>
+  <rect width="1280" height="640" fill="#0d1117"/>
+  <rect x="40" y="40" width="1200" height="560" rx="16" fill="none" stroke="#30363d" stroke-width="2"/>
+  <path d="M120 230 l60 -40 l40 30 l60 -50 l-30 70 l-50 10 z" fill="#d29922"/>
+  <text x="320" y="230" font-size="92" font-weight="700" fill="#f0f6fc">Kestrel</text>
+  <text x="120" y="320" font-size="34" fill="#c9d1d9">Local Rust gateway for OpenAI-compatible APIs</text>
+  <g font-size="28">
+    <text x="120" y="400" fill="#3fb950">✓ request &amp; task budget guardrails</text>
+    <text x="120" y="450" fill="#58a6ff">✓ duplicate request blocking</text>
+    <text x="120" y="500" fill="#f85149">✓ SSE stream protection</text>
+  </g>
+  <text x="1160" y="560" font-size="22" fill="#8b949e" text-anchor="end">127.0.0.1 by default · single binary · MIT</text>
+</svg>

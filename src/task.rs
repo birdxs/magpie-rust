@@ -1,0 +1,111 @@
+use std::{collections::HashMap, sync::Mutex};
+
+use axum::http::{HeaderMap, header};
+
+use crate::{digest, usage::Tokens};
+
+pub const HEADER: &str = "x-kestrel-task-id";
+const CAPACITY: usize = 4096;
+type Key = [u8; 32];
+
+pub type Rejection = (&'static str, u64, u64, &'static str);
+
+pub fn identify(headers: &HeaderMap) -> Result<Option<Key>, ()> {
+    let mut values = headers.get_all(HEADER).iter();
+    let Some(id) = values.next() else {
+        return Ok(None);
+    };
+    let id = id.as_bytes();
+    if values.next().is_some()
+        || !(1..=64).contains(&id.len())
+        || !id
+            .iter()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(byte))
+    {
+        return Err(());
+    }
+    let auth = headers
+        .get(header::AUTHORIZATION)
+        .map_or(&[][..], |value| value.as_bytes());
+    Ok(Some(digest(&[auth, id])))
+}
+
+#[derive(Default)]
+pub struct Ledger {
+    tasks: Mutex<HashMap<Key, Totals>>,
+}
+
+#[derive(Clone, Copy)]
+pub struct Ticket {
+    key: Key,
+    pub number: usize,
+    pub requests: u64,
+    pub input_bytes: u64,
+}
+
+#[derive(Default)]
+struct Totals {
+    number: usize,
+    requests: u64,
+    input_bytes: u64,
+    output_bytes: u64,
+    tokens: Tokens,
+}
+
+impl Ledger {
+    pub fn admit(
+        &self,
+        key: Option<Key>,
+        input_bytes: u64,
+        max_requests: u64,
+        max_bytes: u64,
+        check_duplicate: impl FnOnce() -> Result<(), Rejection>,
+    ) -> Result<Option<Ticket>, Rejection> {
+        let Some(key) = key else {
+            check_duplicate()?;
+            return Ok(None);
+        };
+
+        let mut tasks = self.tasks.lock().expect("task ledger poisoned");
+        let count = tasks.len();
+        let current = tasks.get(&key);
+        if current.is_none() && count == CAPACITY {
+            return Err((
+                "task_tracker_capacity",
+                (CAPACITY + 1) as u64,
+                CAPACITY as u64,
+                "tasks",
+            ));
+        }
+        let requests = current.map_or(1, |task| task.requests + 1);
+        if requests > max_requests {
+            return Err(("task_requests_exceeded", requests, max_requests, "requests"));
+        }
+        let input_bytes = current.map_or(input_bytes, |task| task.input_bytes + input_bytes);
+        if input_bytes > max_bytes {
+            return Err(("task_input_bytes_exceeded", input_bytes, max_bytes, "bytes"));
+        }
+
+        check_duplicate()?;
+        let task = tasks.entry(key).or_insert_with(|| Totals {
+            number: count + 1,
+            ..Totals::default()
+        });
+        task.requests = requests;
+        task.input_bytes = input_bytes;
+        Ok(Some(Ticket {
+            key,
+            number: task.number,
+            requests,
+            input_bytes,
+        }))
+    }
+
+    pub fn record_output(&self, ticket: Ticket, bytes: u64, tokens: Tokens) -> (u64, Tokens) {
+        let mut tasks = self.tasks.lock().expect("task ledger poisoned");
+        let task = tasks.get_mut(&ticket.key).expect("admitted task exists");
+        task.output_bytes = task.output_bytes.saturating_add(bytes);
+        task.tokens.add(tokens);
+        (task.output_bytes, task.tokens)
+    }
+}
