@@ -126,11 +126,69 @@ fn log(route: &str, status: StatusCode, estimate: u64, attempts: u32, reason: Op
     );
 }
 
+/// Status for requests Kestrel itself refuses (budgets, duplicates, bad task IDs).
+///
+/// Claude Code, Codex, and OpenCode all print `error.message` for a 400 and
+/// stop. With 429 they treat the refusal as an upstream rate limit: Codex hides
+/// the message and OpenCode keeps retrying.
+const REJECTED: StatusCode = StatusCode::BAD_REQUEST;
+
+/// Explains a rejection in one sentence that tells the user what to change.
+fn message(reason: &str, estimate: u64, limit: u64) -> String {
+    let text = match reason {
+        "request_bytes_exceeded" => format!(
+            "request body is {estimate} bytes, over the per-request limit of {limit}. Restart kestrel with a larger --max-request-bytes (or KESTREL_MAX_REQUEST_BYTES)."
+        ),
+        "task_requests_exceeded" => format!(
+            "this task already used its {limit} requests. Start a new X-Kestrel-Task-Id, or restart kestrel with a larger --max-task-requests."
+        ),
+        "task_input_bytes_exceeded" => format!(
+            "this task would reach {estimate} request-body bytes, over its limit of {limit}. Start a new X-Kestrel-Task-Id, or restart kestrel with a larger --max-task-input-bytes."
+        ),
+        "duplicate_request" => format!(
+            "identical request #{estimate} inside the duplicate window (limit {limit}). The client looks stuck in a retry loop. Change the prompt, wait for --duplicate-window-ms, or raise --max-identical-requests."
+        ),
+        "duplicate_tracker_capacity" => format!(
+            "already tracking {limit} distinct recent requests. Wait for --duplicate-window-ms to pass, or set --duplicate-window-ms 0 to disable duplicate blocking."
+        ),
+        "task_tracker_capacity" => format!(
+            "already tracking {limit} tasks. Restart kestrel to clear task budgets, or send requests without X-Kestrel-Task-Id."
+        ),
+        "upstream_connect_failed" => format!(
+            "could not connect to the upstream after {estimate} attempt(s). Check that --upstream is correct and the upstream is running."
+        ),
+        "upstream_request_failed" => "the upstream request failed before a response arrived. Check the upstream and the --upstream URL.".to_owned(),
+        "request_body_error" => "the request body could not be read.".to_owned(),
+        "invalid_task_id" => "X-Kestrel-Task-Id must be sent once, as 1-64 characters of A-Z, a-z, 0-9, '.', '_' or '-'.".to_owned(),
+        "unsupported_sse_encoding" => "the upstream compressed an SSE stream, which Kestrel cannot inspect. Disable compression on the upstream.".to_owned(),
+        other => other.to_owned(),
+    };
+    format!("Kestrel: {text}")
+}
+
+/// Builds a rejection that Anthropic and OpenAI SDK clients both display.
+///
+/// The body is shaped like an Anthropic error and also carries the OpenAI
+/// `error.message` and `error.code` fields, plus Kestrel's machine-readable
+/// `reason`, `estimate`, `limit`, and `unit`. `x-should-retry: false` tells
+/// Stainless-based SDKs not to retry.
 fn failure(status: StatusCode, reason: &str, estimate: u64, limit: u64, unit: &str) -> Response {
+    let error_type = if status == StatusCode::BAD_GATEWAY {
+        "api_error"
+    } else {
+        "invalid_request_error"
+    };
     (
         status,
-        Json(json!({"error": {
-            "reason": reason, "estimate": estimate, "limit": limit, "unit": unit,
+        [("x-should-retry", "false")],
+        Json(json!({"type": "error", "error": {
+            "type": error_type,
+            "code": reason,
+            "message": message(reason, estimate, limit),
+            "reason": reason,
+            "estimate": estimate,
+            "limit": limit,
+            "unit": unit,
         }})),
     )
         .into_response()
@@ -195,6 +253,16 @@ impl Gateway {
         *seen += 1;
         Ok(())
     }
+
+    /// Un-counts a request that never reached the upstream, so a client that
+    /// retries a connect failure sees the upstream error, not `duplicate_request`.
+    fn release_duplicate(&self, key: Option<[u8; 32]>) {
+        let Some(key) = key else { return };
+        let mut recent = self.recent.lock().expect("duplicate tracker poisoned");
+        if let Some((_, seen)) = recent.get_mut(&key) {
+            *seen = seen.saturating_sub(1);
+        }
+    }
 }
 
 fn digest(fields: &[&[u8]]) -> [u8; 32] {
@@ -243,12 +311,8 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
         Ok(key) => key,
         Err(()) => {
             let reason = "invalid_task_id";
-            log(route, StatusCode::BAD_REQUEST, 0, 0, Some(reason));
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(json!({"error": {"reason": reason}})),
-            )
-                .into_response();
+            log(route, REJECTED, 0, 0, Some(reason));
+            return failure(REJECTED, reason, 0, 64, "characters");
         }
     };
     let limit = state.config.max_request_bytes;
@@ -258,13 +322,7 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.parse::<u64>().ok());
     if let Some(size) = declared.filter(|size| *size > limit) {
-        return body_failure(
-            route,
-            StatusCode::TOO_MANY_REQUESTS,
-            "request_bytes_exceeded",
-            size,
-            limit,
-        );
+        return body_failure(route, REJECTED, "request_bytes_exceeded", size, limit);
     }
     let body = match to_bytes(body, limit as usize).await {
         Ok(body) => body,
@@ -273,13 +331,7 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
                 .source()
                 .is_some_and(|source| source.is::<LengthLimitError>()) =>
         {
-            return body_failure(
-                route,
-                StatusCode::TOO_MANY_REQUESTS,
-                "request_bytes_exceeded",
-                limit + 1,
-                limit,
-            );
+            return body_failure(route, REJECTED, "request_bytes_exceeded", limit + 1, limit);
         }
         Err(_) => {
             return body_failure(
@@ -308,14 +360,8 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
     ) {
         Ok(ticket) => ticket,
         Err((reason, count, cap, unit)) => {
-            log(
-                route,
-                StatusCode::TOO_MANY_REQUESTS,
-                estimate,
-                0,
-                Some(reason),
-            );
-            return failure(StatusCode::TOO_MANY_REQUESTS, reason, count, cap, unit);
+            log(route, REJECTED, estimate, 0, Some(reason));
+            return failure(REJECTED, reason, count, cap, unit);
         }
     };
 
@@ -345,6 +391,9 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
             Ok(response) => break response,
             Err(err) if err.is_connect() && attempts < attempt_limit => continue,
             Err(err) => {
+                if err.is_connect() {
+                    state.release_duplicate(duplicate_key);
+                }
                 let reason = if err.is_connect() {
                     "upstream_connect_failed"
                 } else {
@@ -391,11 +440,13 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
             attempts,
             Some("unsupported_sse_encoding"),
         );
-        return (
+        return failure(
             StatusCode::BAD_GATEWAY,
-            Json(json!({"error": {"reason": "unsupported_sse_encoding"}})),
-        )
-            .into_response();
+            "unsupported_sse_encoding",
+            0,
+            0,
+            "bytes",
+        );
     }
     let mut headers = end_to_end(upstream.headers());
     log(route, status, estimate, attempts, None);

@@ -199,6 +199,21 @@ fn sse(body: Body) -> Response {
         .into_response()
 }
 
+/// Checks Kestrel's machine-readable fields and the client-facing error shape.
+async fn assert_rejection(response: reqwest::Response, expected: Value) -> Value {
+    assert_eq!(response.headers()["x-should-retry"], "false");
+    let body = response.json::<Value>().await.unwrap();
+    assert_eq!(body["type"], "error");
+    let error = &body["error"];
+    for (key, value) in expected.as_object().unwrap() {
+        assert_eq!(&error[key], value, "{key} in {body}");
+    }
+    assert_eq!(error["code"], error["reason"]);
+    let message = error["message"].as_str().unwrap();
+    assert!(message.starts_with("Kestrel: "), "{message}");
+    body
+}
+
 fn client() -> reqwest::Client {
     reqwest::Client::builder()
         .no_proxy()
@@ -294,13 +309,14 @@ async fn blocks_repeated_requests() {
             .send()
             .await
             .unwrap();
-        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
-        assert_eq!(
-            response.json::<Value>().await.unwrap()["error"],
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_rejection(
+            response,
             json!({
                 "reason": "duplicate_request", "estimate": 3, "limit": 2, "unit": "requests",
-            })
-        );
+            }),
+        )
+        .await;
         let event = event_kind(&mut gateway.events, "request").await;
         assert_eq!(event["attempts"], 0);
         assert_eq!(event["estimate_bytes"], 2);
@@ -342,13 +358,14 @@ async fn blocks_sized_and_chunked_bodies_over_budget() {
             .send()
             .await
             .unwrap();
-        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
-        assert_eq!(
-            response.json::<Value>().await.unwrap()["error"],
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_rejection(
+            response,
             json!({
                 "reason": "request_bytes_exceeded", "estimate": 3, "limit": 2, "unit": "bytes",
-            })
-        );
+            }),
+        )
+        .await;
     }
 }
 
@@ -423,12 +440,9 @@ async fn connection_retries_obey_attempt_budget() {
         let gateway = Gateway::start_with(&upstream, args).await;
         let response = client().get(gateway.url("/")).send().await.unwrap();
         assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
-        assert_eq!(
-            response.json::<Value>().await.unwrap()["error"],
-            json!({
+        assert_rejection(response, json!({
                 "reason": "upstream_connect_failed", "estimate": attempts, "limit": attempts, "unit": "attempts",
-            })
-        );
+            })).await;
     }
 }
 
@@ -466,7 +480,7 @@ async fn configures_upstream_and_budget_from_environment() {
         .send()
         .await
         .unwrap();
-    assert_eq!(long.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(long.status(), StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
@@ -499,13 +513,14 @@ async fn rejects_cumulative_task_input_and_keeps_unused_budget() {
         .send()
         .await
         .unwrap();
-    assert_eq!(rejected.status(), StatusCode::TOO_MANY_REQUESTS);
-    assert_eq!(
-        rejected.json::<Value>().await.unwrap()["error"],
+    assert_eq!(rejected.status(), StatusCode::BAD_REQUEST);
+    assert_rejection(
+        rejected,
         json!({
             "reason": "task_input_bytes_exceeded", "estimate": 6, "limit": 5, "unit": "bytes"
-        })
-    );
+        }),
+    )
+    .await;
 
     let passed = client
         .post(&url)
@@ -527,11 +542,8 @@ async fn rejects_cumulative_task_input_and_keeps_unused_budget() {
     };
     assert_eq!(duplicate().await.unwrap().status(), StatusCode::NO_CONTENT);
     let blocked = duplicate().await.unwrap();
-    assert_eq!(blocked.status(), StatusCode::TOO_MANY_REQUESTS);
-    assert_eq!(
-        blocked.json::<Value>().await.unwrap()["error"]["reason"],
-        "duplicate_request"
-    );
+    assert_eq!(blocked.status(), StatusCode::BAD_REQUEST);
+    assert_rejection(blocked, json!({"reason": "duplicate_request"})).await;
     let remainder = client
         .post(&url)
         .header("x-kestrel-task-id", "third")
@@ -550,10 +562,7 @@ async fn rejects_cumulative_task_input_and_keeps_unused_budget() {
         .await
         .unwrap();
     assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
-    assert_eq!(
-        invalid.json::<Value>().await.unwrap()["error"]["reason"],
-        "invalid_task_id"
-    );
+    assert_rejection(invalid, json!({"reason": "invalid_task_id"})).await;
 }
 
 #[tokio::test]
@@ -588,13 +597,10 @@ async fn task_admission_is_atomic_and_scoped_to_authorization() {
                         .to_owned(),
                 );
             }
-            StatusCode::TOO_MANY_REQUESTS => {
-                assert_eq!(
-                    response.json::<Value>().await.unwrap()["error"],
-                    json!({
+            StatusCode::BAD_REQUEST => {
+                assert_rejection(response, json!({
                         "reason": "task_requests_exceeded", "estimate": 3, "limit": 2, "unit": "requests",
-                    })
-                );
+                    })).await;
             }
             other => panic!("unexpected status: {other}"),
         }
@@ -685,9 +691,79 @@ async fn task_budget_is_scoped_to_anthropic_api_key() {
     assert_eq!(second.status(), StatusCode::NO_CONTENT);
     assert_eq!(second.headers()["x-kestrel-task-requests"], "1");
     let over = send("key-a").await.unwrap();
-    assert_eq!(over.status(), StatusCode::TOO_MANY_REQUESTS);
-    assert_eq!(
-        over.json::<Value>().await.unwrap()["error"]["reason"],
-        "task_requests_exceeded"
+    assert_eq!(over.status(), StatusCode::BAD_REQUEST);
+    assert_rejection(over, json!({"reason": "task_requests_exceeded"})).await;
+}
+
+#[tokio::test]
+async fn rejections_tell_the_client_what_to_change_and_not_to_retry() {
+    let gateway = Gateway::start(&["--max-request-bytes", "10", "--max-task-requests", "1"]).await;
+    let client = client();
+    // Claude Code shape: Anthropic Messages with x-api-key.
+    let too_big = client
+        .post(gateway.url("/v1/messages?beta=true"))
+        .header("x-api-key", "sk-ant-mock")
+        .header("anthropic-version", "2023-06-01")
+        .body(r#"{"model":"m","messages":[]}"#)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(too_big.status(), StatusCode::BAD_REQUEST);
+    let body = assert_rejection(
+        too_big,
+        json!({"type": "invalid_request_error", "reason": "request_bytes_exceeded", "estimate": 27, "limit": 10}),
+    )
+    .await;
+    let message = body["error"]["message"].as_str().unwrap();
+    assert!(message.contains("27 bytes"), "{message}");
+    assert!(message.contains("--max-request-bytes"), "{message}");
+
+    // Codex / OpenCode shape: OpenAI with Bearer, task budget exhausted.
+    let send = || {
+        client
+            .post(gateway.url("/budget"))
+            .bearer_auth("sk-mock")
+            .header("x-kestrel-task-id", "t1")
+            .body("{}")
+            .send()
+    };
+    assert_eq!(send().await.unwrap().status(), StatusCode::NO_CONTENT);
+    let body = assert_rejection(
+        send().await.unwrap(),
+        json!({"reason": "task_requests_exceeded", "estimate": 2, "limit": 1}),
+    )
+    .await;
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("--max-task-requests")
     );
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let dead = format!("http://{}", listener.local_addr().unwrap());
+    drop(listener);
+    let gateway = Gateway::start_with(&dead, &[]).await;
+    // Codex retries a 502 several times with the same body. Each retry must
+    // still report the unreachable upstream, not a duplicate-request block.
+    for _ in 0..5 {
+        let response = client
+            .post(gateway.url("/v1/responses"))
+            .body("{}")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+        let body = assert_rejection(
+            response,
+            json!({"type": "api_error", "reason": "upstream_connect_failed"}),
+        )
+        .await;
+        assert!(
+            body["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("--upstream")
+        );
+    }
 }

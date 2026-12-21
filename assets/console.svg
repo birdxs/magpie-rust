@@ -10,8 +10,8 @@
     <text x="20" y="90"><tspan fill="#58a6ff">{"event":"listening"</tspan>,"address":"127.0.0.1:53817"}</text>
     <text x="20" y="114"><tspan fill="#3fb950">{"event":"request"</tspan>,"route":"/v1/chat/completions","status":200,"estimate_bytes":412,"attempts":1}</text>
     <text x="20" y="138"><tspan fill="#3fb950">{"event":"request"</tspan>,"route":"/v1/chat/completions","status":200,"estimate_bytes":412,"attempts":1}</text>
-    <text x="20" y="162"><tspan fill="#f85149">{"event":"request"</tspan>,"route":"/v1/chat/completions","status":429,"reason":"duplicate_request"}</text>
-    <text x="20" y="186"><tspan fill="#f85149">{"event":"request"</tspan>,"route":"/v1/chat/completions","status":429,"reason":"task_requests_exceeded"}</text>
+    <text x="20" y="162"><tspan fill="#f85149">{"event":"request"</tspan>,"route":"/v1/chat/completions","status":400,"reason":"duplicate_request"}</text>
+    <text x="20" y="186"><tspan fill="#f85149">{"event":"request"</tspan>,"route":"/v1/chat/completions","status":400,"reason":"task_requests_exceeded"}</text>
     <text x="20" y="210"><tspan fill="#d29922">{"event":"response_usage"</tspan>,"status":200,"output_bytes":1873,"complete":false}</text>
     <text x="20" y="234"><tspan fill="#f85149">sse</tspan> finish_reason=tool_calls without tool deltas -> stream aborted (empty_tool_calls)</text>
   </g>

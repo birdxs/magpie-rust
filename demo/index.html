@@ -71,7 +71,7 @@ const DEMO = {
     {t: 0, d: "9f3c…a1", s: 200, r: ""},
     {t: 340, d: "9f3c…a1", s: 200, r: ""},
     {t: 710, d: "9f3c…a1", s: 200, r: ""},
-    {t: 1020, d: "9f3c…a1", s: 429, r: "duplicate_request"},
+    {t: 1020, d: "9f3c…a1", s: 400, r: "duplicate_request"},
     {t: 2450, d: "9f3c…a1", s: 200, r: ""}
   ],
   sse: [
@@ -84,8 +84,8 @@ const DEMO = {
     {event: "listening", address: "127.0.0.1:53817"},
     {event: "request", route: "/v1/chat/completions", status: 200, estimate_bytes: 412, attempts: 1, reason: null},
     {event: "response_usage", route: "/v1/chat/completions", status: 200, output_bytes: 2210, model_tokens: {input: 96, output: 41, total: 137}, complete: true},
-    {event: "request", route: "/v1/chat/completions", status: 429, estimate_bytes: 412, attempts: 0, reason: "duplicate_request"},
-    {event: "request", route: "/v1/chat/completions", status: 429, estimate_bytes: 388, attempts: 0, reason: "task_requests_exceeded"},
+    {event: "request", route: "/v1/chat/completions", status: 400, estimate_bytes: 412, attempts: 0, reason: "duplicate_request"},
+    {event: "request", route: "/v1/chat/completions", status: 400, estimate_bytes: 388, attempts: 0, reason: "task_requests_exceeded"},
     {event: "request", route: "/v1/chat/completions", status: 502, estimate_bytes: 390, attempts: 1, reason: "upstream_connect_failed"},
     {event: "response_usage", route: "/v1/chat/completions", status: 200, output_bytes: 1873, model_tokens: {input: null, output: null, total: null}, complete: false}
   ]

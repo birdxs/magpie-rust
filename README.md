@@ -7,7 +7,7 @@
 ![Kestrel console (demo data)](assets/console.svg)
 
 - **Local only by default.** It binds to `127.0.0.1:0`, runs as a single binary, and has no GUI. It never starts a model.
-- **Budget guardrails.** It sets per-request and per-task caps on request-body bytes and request count, and over-budget requests get a `429` with `reason`, `estimate`, and `limit`.
+- **Budget guardrails.** It sets per-request and per-task caps on request-body bytes and request count, and over-budget requests get a `400` whose `error.message` says which flag to change, plus `reason`, `estimate`, and `limit`.
 - **Duplicate blocking.** Identical requests that repeat inside a time window are rejected before they reach the upstream.
 - **Stream protection.** SSE events are forwarded in their original byte order. A `tool_calls` finish that has no tool deltas, or an upstream disconnect, ends the stream with an error instead of a silent success.
 
@@ -61,7 +61,7 @@ To get a cross-request budget, send `X-Kestrel-Task-Id: <1-64 chars of [A-Za-z0-
 ## Behavior summary
 
 - Forwarded responses carry `x-kestrel-estimate-bytes` and `x-kestrel-limit-bytes`, and task requests also carry `x-kestrel-task-requests` and `x-kestrel-task-input-bytes`.
-- Rejections use `429` with these reasons: `request_bytes_exceeded`, `task_requests_exceeded`, `task_input_bytes_exceeded`, `duplicate_request`, and `duplicate_tracker_capacity`.
+- Rejections use `400` with `x-should-retry: false` (Claude Code, Codex, and OpenCode treat `429` as an upstream rate limit and retry or hide the reason) and these reasons: `request_bytes_exceeded`, `task_requests_exceeded`, `task_input_bytes_exceeded`, `duplicate_request`, and `duplicate_tracker_capacity`.
 - Only connection failures are retried, bounded by both `--max-attempts` and `1 + --retries`. Once they are exhausted, Kestrel returns `502`. Upstream HTTP errors pass through unchanged, and a stream is never retried after it starts.
 - The stderr JSON logs (`request`, `response_usage`) omit query strings, bodies, `Authorization`, `x-api-key`, raw task IDs, and model text.
 - All state lives in process memory, with at most 4096 tasks and 4096 active duplicate digests, and it resets on restart.

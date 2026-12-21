@@ -105,7 +105,7 @@ footer p { margin: .25rem 0; }
     <figure style="margin:0">
       <svg class="console" viewBox="0 0 640 400" role="img" aria-labelledby="con-t con-d" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12.5">
         <title id="con-t">Kestrel console, demo data</title>
-        <desc id="con-d">Illustrative stderr log: two requests forwarded with status 200, one duplicate rejected with 429, one task over its request cap rejected with 429, and an SSE stream aborted for empty tool calls. Task request budget bar is full at 32 of 32.</desc>
+        <desc id="con-d">Illustrative stderr log: two requests forwarded with status 200, one duplicate rejected with 400, one task over its request cap rejected with 400, and an SSE stream aborted for empty tool calls. Task request budget bar is full at 32 of 32.</desc>
         <rect width="640" height="400" rx="10" fill="#0d1117"/>
         <rect width="640" height="32" rx="10" fill="#161b22"/><rect y="22" width="640" height="10" fill="#161b22"/>
         <circle cx="18" cy="16" r="5" fill="#ff7b72"/><circle cx="36" cy="16" r="5" fill="#e3b341"/><circle cx="54" cy="16" r="5" fill="#3fb950"/>
@@ -115,8 +115,8 @@ footer p { margin: .25rem 0; }
           <text x="18" y="62"><tspan fill="#58a6ff">listening</tspan> 127.0.0.1:53817</text>
           <text x="18" y="88"><tspan fill="#3fb950">200</tspan> POST /v1/chat/completions  412 B  json</text>
           <text x="18" y="110"><tspan fill="#3fb950">200</tspan> POST /v1/chat/completions  388 B  sse</text>
-          <text x="18" y="132"><tspan fill="#ff7b72">429</tspan> duplicate_request         3/3 in 2000 ms</text>
-          <text x="18" y="154"><tspan fill="#ff7b72">429</tspan> task_requests_exceeded    32/32</text>
+          <text x="18" y="132"><tspan fill="#ff7b72">400</tspan> duplicate_request         3/3 in 2000 ms</text>
+          <text x="18" y="154"><tspan fill="#ff7b72">400</tspan> task_requests_exceeded    32/32</text>
           <text x="18" y="176"><tspan fill="#e3b341">sse</tspan> finish=tool_calls, no deltas -> empty_tool_calls</text>
           <text x="18" y="198"><tspan fill="#9da7b3">GET</tspan> /healthz -> 200 ok</text>
         </g>
@@ -143,7 +143,7 @@ footer p { margin: .25rem 0; }
       <div class="card">
         <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="11" width="24" height="7" rx="3.5" fill="none" stroke="#3fb950" stroke-width="2"/><rect x="4" y="13" width="12" height="3" rx="1.5" fill="#3fb950"/></svg>
         <h3>Budget guardrails</h3>
-        <p>Per-request body-byte cap, plus per-task caps on request count and input bytes via <code>X-Kestrel-Task-Id</code>. Over budget returns <code>429</code> with <code>reason</code>, <code>estimate</code> and <code>limit</code>.</p>
+        <p>Per-request body-byte cap, plus per-task caps on request count and input bytes via <code>X-Kestrel-Task-Id</code>. Over budget returns <code>400</code> with <code>reason</code>, <code>estimate</code> and <code>limit</code>.</p>
       </div>
       <div class="card">
         <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#ff7b72" stroke-width="2"/><path d="M7 21 L21 7" stroke="#ff7b72" stroke-width="2"/></svg>
@@ -223,7 +223,7 @@ curl --fail http://127.0.0.1:8787/healthz</code></pre>
     <h2 id="arch-h">Architecture</h2>
     <svg class="arch" viewBox="0 0 900 220" role="img" aria-labelledby="arch-t arch-d" font-family="system-ui,sans-serif" font-size="15">
       <title id="arch-t">Request path</title>
-      <desc id="arch-d">Agent sends a request to Kestrel on 127.0.0.1. Kestrel checks the request byte budget, the task budget and the duplicate window, rejecting with 429 if any fail, then forwards to the single upstream. Responses return as JSON or SSE through the stream guard, and usage goes to stderr JSON logs.</desc>
+      <desc id="arch-d">Agent sends a request to Kestrel on 127.0.0.1. Kestrel checks the request byte budget, the task budget and the duplicate window, rejecting with 400 if any fail, then forwards to the single upstream. Responses return as JSON or SSE through the stream guard, and usage goes to stderr JSON logs.</desc>
       <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9da7b3"/></marker></defs>
       <rect x="10" y="70" width="140" height="60" rx="10" fill="#161b22" stroke="#58a6ff"/><text x="80" y="105" fill="#e6edf3" text-anchor="middle">Agent / client</text>
       <rect x="210" y="20" width="460" height="160" rx="12" fill="#0d1117" stroke="#e3b341" stroke-width="2"/>
@@ -237,7 +237,7 @@ curl --fail http://127.0.0.1:8787/healthz</code></pre>
       <path d="M670 92 H732" stroke="#9da7b3" stroke-width="2" marker-end="url(#ah)"/>
       <path d="M740 115 H670" stroke="#9da7b3" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ah)"/>
       <path d="M222 140 H150 V128" stroke="#9da7b3" stroke-width="2" stroke-dasharray="5 4" fill="none" marker-end="url(#ah)"/>
-      <text x="440" y="205" fill="#ff7b72" text-anchor="middle" font-size="13">Any failed check → 429 with reason, before the upstream is contacted</text>
+      <text x="440" y="205" fill="#ff7b72" text-anchor="middle" font-size="13">Any failed check → 400 with reason, before the upstream is contacted</text>
     </svg>
     <p>One upstream, in-memory state (up to 4096 tasks and 4096 active duplicate digests), reset on restart. Details: <a href="https://github.com/wunianze666-netizen/kestrel/blob/HEAD/docs/architecture.md">architecture notes</a>.</p>
   </section>

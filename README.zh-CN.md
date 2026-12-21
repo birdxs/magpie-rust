@@ -98,9 +98,9 @@ curl -s http://127.0.0.1:8787/v1/chat/completions \
 
 ## 行为说明
 
-- **单请求预算**：按请求体字节计量。正常转发的响应带 `x-kestrel-estimate-bytes` 和 `x-kestrel-limit-bytes`。超限返回 429，错误 JSON 含 `reason`、`estimate`、`limit` 和 `unit`。没有 Content-Length 时，拒绝响应里的字节估算是已知下界。
+- **单请求预算**：按请求体字节计量。正常转发的响应带 `x-kestrel-estimate-bytes` 和 `x-kestrel-limit-bytes`。超限返回 400 和 `x-should-retry: false`，错误 JSON 含可读的 `error.message`（说明该调哪个参数）以及 `reason`、`estimate`、`limit` 和 `unit`。返回 400 而不是 429，是因为 Claude Code、Codex 和 OpenCode 会把 429 当作上游限流反复重试或隐藏原因。没有 Content-Length 时，拒绝响应里的字节估算是已知下界。
 - **任务预算**：同一任务的并发请求共用累计请求次数和请求体字节额度。额度在连接上游前扣除，连接失败后不退回。被预算或重复检测拒绝的请求不计入额度。超限时 `reason` 为 `task_requests_exceeded` 或 `task_input_bytes_exceeded`。
-- **重复阻断**：摘要由方法、路径与查询串、客户端凭据（`Authorization` 和 `x-api-key`）、任务身份和原始请求体组成。窗口从首次收到该摘要时起算，达到 `--max-identical-requests` 后返回 429（`duplicate_request`）。最多跟踪 4096 个活跃摘要，容量用尽时返回 `duplicate_tracker_capacity`。
+- **重复阻断**：摘要由方法、路径与查询串、客户端凭据（`Authorization` 和 `x-api-key`）、任务身份和原始请求体组成。窗口从首次收到该摘要时起算，达到 `--max-identical-requests` 后返回 400（`duplicate_request`）。最多跟踪 4096 个活跃摘要，容量用尽时返回 `duplicate_tracker_capacity`。
 - **重试**：只有上游连接失败会重试，次数同时受 `--max-attempts` 和 `1 + --retries` 约束，耗尽后返回带计数的 502。上游的 HTTP 错误码和响应体原样转发。
 - **SSE 保护**：逐事件转发，保留原始字节顺序。如果某个 choice 以 `tool_calls` 结束但没有可用的工具增量，网关会丢弃该结束事件，并以响应体错误中断连接（`empty_tool_calls`）。上游中途断开也会以响应体错误传给客户端。流开始后不再重试。
 - **用量统计**：stderr 的 `response_usage` 事件记录写出的响应体字节数、响应是否完整、上游报告的 token，以及任务累计值。缺失字段记为 `null`。输出字节和 token 只做统计，不参与额度判断。
