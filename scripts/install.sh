@@ -79,3 +79,9 @@ install -m 755 -- "$work_dir/kestrel" "$pending"
 mv -f -- "$pending" "$destination/kestrel"
 pending=
 printf 'Installed %s/kestrel (%s)\n' "$destination" "$tag"
+case ":${PATH-}:" in
+    *":$destination:"*) ;;
+    *) printf '%s is not on your PATH. Add it, for example:\n  echo '\''export PATH="%s:$PATH"'\'' >> ~/.profile && export PATH="%s:$PATH"\n' \
+        "$destination" "$destination" "$destination" ;;
+esac
+printf 'Next: kestrel init --upstream <URL>, then kestrel serve. See kestrel --help.\n'
