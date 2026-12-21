@@ -10,7 +10,10 @@ type Key = [u8; 32];
 
 pub type Rejection = (&'static str, u64, u64, &'static str);
 
-pub fn identify(headers: &HeaderMap) -> Result<Option<Key>, ()> {
+/// A task's ledger key (ID scoped by client credentials) and its raw ID.
+pub type TaskId = (Key, String);
+
+pub fn identify(headers: &HeaderMap) -> Result<Option<TaskId>, ()> {
     let mut values = headers.get_all(HEADER).iter();
     let Some(id) = values.next() else {
         return Ok(None);
@@ -24,7 +27,8 @@ pub fn identify(headers: &HeaderMap) -> Result<Option<Key>, ()> {
     {
         return Err(());
     }
-    Ok(Some(digest(&[&credentials(headers), id])))
+    let label = String::from_utf8_lossy(id).into_owned();
+    Ok(Some((digest(&[&credentials(headers), id]), label)))
 }
 
 /// Digest of the client credentials: `Authorization` (OpenAI style) and
@@ -53,6 +57,7 @@ pub struct Ticket {
 
 #[derive(Default)]
 struct Totals {
+    id: String,
     number: usize,
     requests: u64,
     input_bytes: u64,
@@ -63,16 +68,17 @@ struct Totals {
 impl Ledger {
     pub fn admit(
         &self,
-        key: Option<Key>,
+        task: Option<&TaskId>,
         input_bytes: u64,
         max_requests: u64,
         max_bytes: u64,
         check_duplicate: impl FnOnce() -> Result<(), Rejection>,
     ) -> Result<Option<Ticket>, Rejection> {
-        let Some(key) = key else {
+        let Some((key, id)) = task else {
             check_duplicate()?;
             return Ok(None);
         };
+        let key = *key;
 
         let mut tasks = self.tasks.lock().expect("task ledger poisoned");
         let count = tasks.len();
@@ -96,6 +102,7 @@ impl Ledger {
 
         check_duplicate()?;
         let task = tasks.entry(key).or_insert_with(|| Totals {
+            id: id.clone(),
             number: count + 1,
             ..Totals::default()
         });
@@ -115,5 +122,25 @@ impl Ledger {
         task.output_bytes = task.output_bytes.saturating_add(bytes);
         task.tokens.add(tokens);
         (task.output_bytes, task.tokens)
+    }
+
+    /// Per-task usage against the configured limits, oldest task first.
+    pub fn snapshot(&self, max_requests: u64, max_bytes: u64) -> Vec<serde_json::Value> {
+        let tasks = self.tasks.lock().expect("task ledger poisoned");
+        let mut rows: Vec<_> = tasks.values().collect();
+        rows.sort_by_key(|task| task.number);
+        let budget = |used: u64, limit: u64| serde_json::json!({"used": used, "limit": limit, "remaining": limit.saturating_sub(used)});
+        rows.into_iter()
+            .map(|task| {
+                serde_json::json!({
+                    "id": task.id,
+                    "number": task.number,
+                    "requests": budget(task.requests, max_requests),
+                    "input_bytes": budget(task.input_bytes, max_bytes),
+                    "output_bytes": task.output_bytes,
+                    "model_tokens": task.tokens.json(),
+                })
+            })
+            .collect()
     }
 }

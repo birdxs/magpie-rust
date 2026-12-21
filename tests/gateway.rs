@@ -920,3 +920,128 @@ async fn warns_at_startup_when_upstream_is_unreachable() {
     let warning = event_kind(&mut gateway.events, "upstream_unreachable").await;
     assert!(warning["message"].as_str().unwrap().contains("--upstream"));
 }
+
+#[tokio::test]
+async fn status_reports_config_tasks_requests_and_upstream_without_secrets() {
+    let gateway = Gateway::start(&["--max-task-requests", "3", "--max-request-bytes", "64"]).await;
+    let client = client();
+    let secret_body = r#"{"prompt":"private status prompt"}"#;
+    let forwarded = client
+        .post(gateway.url("/v1/chat/completions?secret-query=1"))
+        .bearer_auth("sk-status-secret")
+        .header("x-kestrel-task-id", "status-task")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(secret_body)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(forwarded.status(), StatusCode::CREATED);
+    forwarded.bytes().await.unwrap();
+    let blocked = client
+        .post(gateway.url("/v1/messages"))
+        .header("x-api-key", "sk-ant-status-secret")
+        .body("x".repeat(100))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(blocked.status(), StatusCode::BAD_REQUEST);
+
+    // The upstream probe runs at startup; wait for its first result.
+    let mut status = Value::Null;
+    for _ in 0..50 {
+        status = client
+            .get(gateway.url("/kestrel/status"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        if !status["upstream"]["reachable"].is_null() {
+            break;
+        }
+        sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(status["config"]["max_task_requests"], 3);
+    assert_eq!(status["config"]["max_request_bytes"], 64);
+    assert_eq!(status["config"]["listen"], gateway.address.to_string());
+    assert_eq!(status["upstream"]["reachable"], true);
+    assert!(status["upstream"]["connect_ms"].as_f64().is_some());
+
+    let tasks = status["tasks"].as_array().unwrap();
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(tasks[0]["id"], "status-task");
+    assert_eq!(
+        tasks[0]["requests"],
+        json!({"used": 1, "limit": 3, "remaining": 2})
+    );
+    assert_eq!(tasks[0]["input_bytes"]["used"], secret_body.len());
+
+    let requests = status["recent_requests"].as_array().unwrap();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[0]["method"], "POST");
+    assert_eq!(requests[0]["path"], "/v1/chat/completions");
+    assert_eq!(requests[0]["status"], 201);
+    assert_eq!(requests[0]["blocked"], false);
+    assert_eq!(requests[0]["task"], "status-task");
+    assert!(requests[0]["duration_ms"].as_f64().unwrap() >= 0.0);
+    assert_eq!(requests[1]["blocked"], true);
+    assert_eq!(requests[1]["reason"], "request_bytes_exceeded");
+    assert_eq!(requests[1]["status"], 400);
+    assert_eq!(status["latency"]["samples"], 1);
+
+    let text = status.to_string();
+    for secret in [
+        "sk-status-secret",
+        "sk-ant-status-secret",
+        "private status prompt",
+        "secret-query",
+    ] {
+        assert!(!text.contains(secret), "status leaked {secret}");
+    }
+}
+
+#[tokio::test]
+async fn status_refuses_non_local_host_and_reports_unreachable_upstream() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let dead = format!("http://{}", listener.local_addr().unwrap());
+    drop(listener);
+    let gateway = Gateway::start_with(&dead, &[]).await;
+    let client = client();
+    // A DNS-rebinding page would send its own host name.
+    let rebinding = client
+        .get(gateway.url("/kestrel/status"))
+        .header(header::HOST, "attacker.example")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(rebinding.status(), StatusCode::FORBIDDEN);
+    let localhost = client
+        .get(gateway.url("/kestrel/status"))
+        .header(
+            header::HOST,
+            format!("localhost:{}", gateway.address.port()),
+        )
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(localhost.status(), StatusCode::OK);
+    let mut upstream = Value::Null;
+    for _ in 0..50 {
+        let status: Value = client
+            .get(gateway.url("/kestrel/status"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        upstream = status["upstream"].clone();
+        if !upstream["reachable"].is_null() {
+            break;
+        }
+        sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(upstream["reachable"], false);
+    assert!(upstream["error"].as_str().is_some());
+}

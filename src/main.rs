@@ -1,5 +1,6 @@
 mod setup;
 mod sse;
+mod status;
 mod task;
 mod usage;
 
@@ -111,9 +112,13 @@ fn upstream_url(input: &str) -> Result<Url, String> {
 
 struct Gateway {
     config: Config,
+    listen: SocketAddr,
+    started: Instant,
     client: reqwest::Client,
     tasks: Arc<task::Ledger>,
     recent: Mutex<HashMap<[u8; 32], (Instant, u32)>>,
+    requests: status::Recent,
+    health: Arc<status::Health>,
 }
 
 fn main() -> ExitCode {
@@ -189,13 +194,17 @@ async fn serve(
         .retry(reqwest::retry::never())
         .connect_timeout(Duration::from_secs(10))
         .build()?;
+    let address = listener.local_addr()?;
     let state = Arc::new(Gateway {
         config,
+        listen: address,
+        started: Instant::now(),
         client,
         tasks: Arc::default(),
         recent: Mutex::new(HashMap::new()),
+        requests: status::Recent::default(),
+        health: Arc::default(),
     });
-    let address = listener.local_addr()?;
     eprintln!(
         "{}",
         json!({
@@ -209,41 +218,18 @@ async fn serve(
             ),
         })
     );
-    tokio::spawn(probe_upstream(state.config.upstream.clone()));
+    tokio::spawn(Arc::clone(&state.health).watch(state.config.upstream.clone()));
     let app = Router::new()
         .route("/healthz", get(|| async { "ok\n" }))
-        .fallback(proxy)
+        .route("/kestrel/status", get(status::handler))
+        .fallback(logged_proxy)
         .with_state(state);
-    axum::serve(listener, app).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await?;
     Ok(())
-}
-
-/// Warns once at startup if nothing accepts TCP connections at the upstream.
-async fn probe_upstream(upstream: Url) {
-    let Some(host) = upstream.host_str() else {
-        return;
-    };
-    let host = host
-        .trim_start_matches('[')
-        .trim_end_matches(']')
-        .to_owned();
-    let port = upstream.port_or_known_default().unwrap_or(80);
-    let connect = tokio::net::TcpStream::connect((host.as_str(), port));
-    let reason = match tokio::time::timeout(Duration::from_secs(3), connect).await {
-        Ok(Ok(_)) => return,
-        Ok(Err(err)) => err.to_string(),
-        Err(_) => "timed out after 3 s".to_owned(),
-    };
-    eprintln!(
-        "{}",
-        json!({
-            "event": "upstream_unreachable",
-            "upstream": upstream.as_str(),
-            "message": format!(
-                "cannot reach {host}:{port} ({reason}). Requests will fail with 502 upstream_connect_failed until it is running; check --upstream."
-            ),
-        })
-    );
 }
 
 fn log(route: &str, status: StatusCode, estimate: u64, attempts: u32, reason: Option<&str>) {
@@ -316,7 +302,7 @@ fn failure(status: StatusCode, reason: &str, estimate: u64, limit: u64, unit: &s
     } else {
         "invalid_request_error"
     };
-    (
+    let mut response = (
         status,
         [("x-should-retry", "false")],
         Json(json!({"type": "error", "error": {
@@ -329,7 +315,54 @@ fn failure(status: StatusCode, reason: &str, estimate: u64, limit: u64, unit: &s
             "unit": unit,
         }})),
     )
-        .into_response()
+        .into_response();
+    response
+        .extensions_mut()
+        .insert(status::Rejected(static_reason(reason)));
+    response
+}
+
+/// Maps a rejection reason to its `'static` name for the request log.
+fn static_reason(reason: &str) -> &'static str {
+    const REASONS: &[&str] = &[
+        "request_bytes_exceeded",
+        "task_requests_exceeded",
+        "task_input_bytes_exceeded",
+        "duplicate_request",
+        "duplicate_tracker_capacity",
+        "task_tracker_capacity",
+        "upstream_connect_failed",
+        "upstream_request_failed",
+        "request_body_error",
+        "invalid_task_id",
+        "unsupported_sse_encoding",
+    ];
+    REASONS
+        .iter()
+        .find(|known| **known == reason)
+        .copied()
+        .unwrap_or("rejected")
+}
+
+/// Forwards a request and records it (without query string or body) for
+/// `/kestrel/status`. Duration is time until response headers are ready.
+async fn logged_proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response {
+    let started = Instant::now();
+    let method = request.method().as_str().to_owned();
+    let path = request.uri().path().to_owned();
+    let task = task::identify(request.headers())
+        .ok()
+        .flatten()
+        .map(|(_, id)| id);
+    let response = proxy(State(Arc::clone(&state)), request).await;
+    let reason = response
+        .extensions()
+        .get::<status::Rejected>()
+        .map(|rejected| rejected.0);
+    state
+        .requests
+        .push(&method, &path, response.status(), started, reason, task);
+    response
 }
 
 fn body_failure(
@@ -487,10 +520,10 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
         path,
         &parts.headers,
         &body,
-        task_key.as_ref(),
+        task_key.as_ref().map(|(key, _)| key),
     );
     let ticket = match state.tasks.admit(
-        task_key,
+        task_key.as_ref(),
         estimate,
         state.config.max_task_requests.into(),
         state.config.max_task_input_bytes,

@@ -58,7 +58,7 @@ impl Tokens {
         }
     }
 
-    fn json(self) -> Value {
+    pub fn json(self) -> Value {
         json!({"input": self.input, "output": self.output, "total": self.total})
     }
 }
