@@ -160,9 +160,7 @@ impl Gateway {
             digest(&[
                 method.as_str().as_bytes(),
                 uri.as_bytes(),
-                headers
-                    .get(header::AUTHORIZATION)
-                    .map_or(&[][..], |value| value.as_bytes()),
+                &task::credentials(headers),
                 task.map_or(&[][..], |key| key.as_slice()),
                 body.as_ref(),
             ])

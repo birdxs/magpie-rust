@@ -24,10 +24,18 @@ pub fn identify(headers: &HeaderMap) -> Result<Option<Key>, ()> {
     {
         return Err(());
     }
-    let auth = headers
-        .get(header::AUTHORIZATION)
-        .map_or(&[][..], |value| value.as_bytes());
-    Ok(Some(digest(&[auth, id])))
+    Ok(Some(digest(&[&credentials(headers), id])))
+}
+
+/// Digest of the client credentials: `Authorization` (OpenAI style) and
+/// `x-api-key` (Anthropic style).
+pub fn credentials(headers: &HeaderMap) -> Key {
+    let field = |name| {
+        headers
+            .get(name)
+            .map_or(&[][..], |value: &axum::http::HeaderValue| value.as_bytes())
+    };
+    digest(&[field(header::AUTHORIZATION.as_str()), field("x-api-key")])
 }
 
 #[derive(Default)]

@@ -664,3 +664,30 @@ async fn measures_response_bytes_and_reported_tokens_in_json_and_sse() {
     );
     assert_eq!(usage["task"], Value::Null);
 }
+
+#[tokio::test]
+async fn task_budget_is_scoped_to_anthropic_api_key() {
+    let gateway = Gateway::start(&["--max-task-requests", "1", "--duplicate-window-ms", "0"]).await;
+    let client = client();
+    let send = |key: &'static str| {
+        client
+            .post(gateway.url("/budget"))
+            .header("x-kestrel-task-id", "shared")
+            .header("x-api-key", key)
+            .body("{}")
+            .send()
+    };
+    assert_eq!(
+        send("key-a").await.unwrap().status(),
+        StatusCode::NO_CONTENT
+    );
+    let second = send("key-b").await.unwrap();
+    assert_eq!(second.status(), StatusCode::NO_CONTENT);
+    assert_eq!(second.headers()["x-kestrel-task-requests"], "1");
+    let over = send("key-a").await.unwrap();
+    assert_eq!(over.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(
+        over.json::<Value>().await.unwrap()["error"]["reason"],
+        "task_requests_exceeded"
+    );
+}
