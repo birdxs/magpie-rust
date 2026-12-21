@@ -2,7 +2,7 @@
 
 **本地运行的 Rust AI 网关，转发 OpenAI-compatible 请求，提供预算护栏、重复请求阻断和 SSE 流式协议保护。**
 
-[English](README.md) · [官网](site/index.html) · [离线演示](demo/index.html) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases) · [CI](.github/workflows/ci.yml) · [MIT 许可证](LICENSE)
+[English](README.md) · [官网](https://wunianze666-netizen.github.io/kestrel/) · [离线演示](demo/index.html) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases) · [CI](.github/workflows/ci.yml) · [MIT 许可证](LICENSE)
 
 ![Kestrel 控制台（演示数据）](assets/console.svg)
 
@@ -70,7 +70,7 @@ kestrel serve
 | `--max-request-bytes` | `KESTREL_MAX_REQUEST_BYTES` | 1,048,576 |
 | `--max-task-requests` | `KESTREL_MAX_TASK_REQUESTS` | 32 |
 | `--max-task-input-bytes` | `KESTREL_MAX_TASK_INPUT_BYTES` | 8,388,608 |
-| `--duplicate-window-ms` | `KESTREL_DUPLICATE_WINDOW_MS` | 2,000 |
+| `--duplicate-window-ms` | `KESTREL_DUPLICATE_WINDOW_MS` | 2,000（0 表示关闭） |
 | `--max-identical-requests` | `KESTREL_MAX_IDENTICAL_REQUESTS` | 3 |
 | `--max-attempts` | `KESTREL_MAX_ATTEMPTS` | 1 |
 | `--retries` | `KESTREL_RETRIES` | 0 |
@@ -91,16 +91,16 @@ curl -s http://127.0.0.1:8787/v1/chat/completions \
 
 ## 隐私边界
 
-- Kestrel 不读取密钥文件。`Authorization` 由客户端请求头传入，并原样转发给上游。
-- stderr 日志只记录时间、路径、状态码、估算字节、尝试次数、错误原因和响应用量，不记录查询串、请求体、`Authorization`、原始任务标识和模型文本。
-- 任务与 `Authorization` 绑定隔离，响应统计用进程内编号关联任务。
+- Kestrel 不读取密钥文件。`Authorization` 或 `x-api-key` 由客户端请求头传入，并原样转发给上游。
+- stderr 日志只记录时间、路径、状态码、估算字节、尝试次数、错误原因和响应用量，不记录查询串、请求体、`Authorization`、`x-api-key`、原始任务标识和模型文本。
+- 任务与客户端凭据（`Authorization` 和 `x-api-key`）绑定隔离，响应统计用进程内编号关联任务。
 - 网关只向 `--upstream` 指定的地址发请求，没有遥测，也没有其他外部连接。
 
 ## 行为说明
 
 - **单请求预算**：按请求体字节计量。正常转发的响应带 `x-kestrel-estimate-bytes` 和 `x-kestrel-limit-bytes`。超限返回 429，错误 JSON 含 `reason`、`estimate`、`limit` 和 `unit`。没有 Content-Length 时，拒绝响应里的字节估算是已知下界。
 - **任务预算**：同一任务的并发请求共用累计请求次数和请求体字节额度。额度在连接上游前扣除，连接失败后不退回。被预算或重复检测拒绝的请求不计入额度。超限时 `reason` 为 `task_requests_exceeded` 或 `task_input_bytes_exceeded`。
-- **重复阻断**：摘要由方法、路径与查询串、Authorization、任务身份和原始请求体组成。窗口从首次收到该摘要时起算，达到 `--max-identical-requests` 后返回 429（`duplicate_request`）。最多跟踪 4096 个活跃摘要，容量用尽时返回 `duplicate_tracker_capacity`。
+- **重复阻断**：摘要由方法、路径与查询串、客户端凭据（`Authorization` 和 `x-api-key`）、任务身份和原始请求体组成。窗口从首次收到该摘要时起算，达到 `--max-identical-requests` 后返回 429（`duplicate_request`）。最多跟踪 4096 个活跃摘要，容量用尽时返回 `duplicate_tracker_capacity`。
 - **重试**：只有上游连接失败会重试，次数同时受 `--max-attempts` 和 `1 + --retries` 约束，耗尽后返回带计数的 502。上游的 HTTP 错误码和响应体原样转发。
 - **SSE 保护**：逐事件转发，保留原始字节顺序。如果某个 choice 以 `tool_calls` 结束但没有可用的工具增量，网关会丢弃该结束事件，并以响应体错误中断连接（`empty_tool_calls`）。上游中途断开也会以响应体错误传给客户端。流开始后不再重试。
 - **用量统计**：stderr 的 `response_usage` 事件记录写出的响应体字节数、响应是否完整、上游报告的 token，以及任务累计值。缺失字段记为 `null`。输出字节和 token 只做统计，不参与额度判断。

@@ -2,7 +2,7 @@
 
 **A local Rust gateway for OpenAI-compatible APIs that enforces request budgets, blocks runaway duplicate requests, and guards SSE streams.**
 
-[中文文档](README.zh-CN.md) · [Website](site/index.html) · [Offline demo](demo/index.html) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases) · [CI](.github/workflows/ci.yml) · [MIT License](LICENSE)
+[中文文档](README.zh-CN.md) · [Website](https://wunianze666-netizen.github.io/kestrel/) · [Offline demo](demo/index.html) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases) · [CI](.github/workflows/ci.yml) · [MIT License](LICENSE)
 
 ![Kestrel console (demo data)](assets/console.svg)
 
@@ -38,7 +38,7 @@ KESTREL_UPSTREAM=http://upstream.example.invalid:8080 docker compose up --build
 curl --fail http://127.0.0.1:8787/healthz
 ```
 
-Kestrel prints the address it actually bound to as a JSON event on stderr, for example `{"event":"listening","address":"127.0.0.1:53817"}`. Point your client's base URL at that address. The client's `Authorization` header is passed through, and Kestrel does not read any key files.
+Kestrel prints the address it actually bound to as a JSON event on stderr, for example `{"event":"listening","address":"127.0.0.1:53817"}`. Point your client's base URL at that address. The client's `Authorization` or `x-api-key` header is passed through, and Kestrel does not read any key files.
 
 See [deployment](docs/deployment.md) for release installation, containers, and health checks, [support matrix](docs/support-matrix.md) for platform coverage, and [architecture](docs/architecture.md) for the request path.
 
@@ -56,14 +56,14 @@ See [deployment](docs/deployment.md) for release installation, containers, and h
 | `--max-attempts` | `KESTREL_MAX_ATTEMPTS` | 1 |
 | `--retries` | `KESTREL_RETRIES` | 0 |
 
-To get a cross-request budget, send `X-Kestrel-Task-Id: <1-64 chars of [A-Za-z0-9._-]>`. Tasks are isolated by both the ID and the `Authorization` header. The full behavior reference, privacy boundary, and limitations are in [README.zh-CN.md](README.zh-CN.md).
+To get a cross-request budget, send `X-Kestrel-Task-Id: <1-64 chars of [A-Za-z0-9._-]>`. Tasks are isolated by the ID together with the client credentials (`Authorization` and `x-api-key`). The full behavior reference, privacy boundary, and limitations are in [README.zh-CN.md](README.zh-CN.md).
 
 ## Behavior summary
 
 - Forwarded responses carry `x-kestrel-estimate-bytes` and `x-kestrel-limit-bytes`, and task requests also carry `x-kestrel-task-requests` and `x-kestrel-task-input-bytes`.
 - Rejections use `429` with these reasons: `request_bytes_exceeded`, `task_requests_exceeded`, `task_input_bytes_exceeded`, `duplicate_request`, and `duplicate_tracker_capacity`.
 - Only connection failures are retried, bounded by both `--max-attempts` and `1 + --retries`. Once they are exhausted, Kestrel returns `502`. Upstream HTTP errors pass through unchanged, and a stream is never retried after it starts.
-- The stderr JSON logs (`request`, `response_usage`) omit query strings, bodies, `Authorization`, raw task IDs, and model text.
+- The stderr JSON logs (`request`, `response_usage`) omit query strings, bodies, `Authorization`, `x-api-key`, raw task IDs, and model text.
 - All state lives in process memory, with at most 4096 tasks and 4096 active duplicate digests, and it resets on restart.
 
 ## Tests

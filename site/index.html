@@ -163,7 +163,7 @@ footer p { margin: .25rem 0; }
       <div class="card">
         <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="6" y="12" width="16" height="12" rx="2" fill="none" stroke="#e3b341" stroke-width="2"/><path d="M9 12V9a5 5 0 0 1 10 0v3" fill="none" stroke="#e3b341" stroke-width="2"/></svg>
         <h3>Local privacy boundary</h3>
-        <p>Binds <code>127.0.0.1:0</code> by default. Logs leave out bodies, prompts, model text, query strings, <code>Authorization</code> and raw task IDs. No telemetry.</p>
+        <p>Binds <code>127.0.0.1:0</code> by default. Logs leave out bodies, prompts, model text, query strings, <code>Authorization</code>, <code>x-api-key</code> and raw task IDs. No telemetry.</p>
       </div>
     </div>
   </section>
@@ -247,8 +247,8 @@ curl --fail http://127.0.0.1:8787/healthz</code></pre>
     <div class="two">
       <ul class="facts">
         <li>Listens on <code>127.0.0.1:0</code> unless you set <code>--listen</code>.</li>
-        <li>Does not read key files. The client's <code>Authorization</code> header is forwarded to the upstream as-is.</li>
-        <li>Does not log full prompts, request bodies, model text, query strings, <code>Authorization</code> or raw task IDs.</li>
+        <li>Does not read key files. The client's <code>Authorization</code> or <code>x-api-key</code> header is forwarded to the upstream as-is.</li>
+        <li>Does not log full prompts, request bodies, model text, query strings, <code>Authorization</code>, <code>x-api-key</code> or raw task IDs.</li>
         <li>Talks only to the <code>--upstream</code> address. No telemetry.</li>
       </ul>
       <ul class="facts">
@@ -266,7 +266,7 @@ curl --fail http://127.0.0.1:8787/healthz</code></pre>
       <div class="card">
         <h3><span class="tag tested">tested</span> Measured facts</h3>
         <ul class="facts">
-          <li>12 integration tests in <code>tests/gateway.rs</code> against localhost mock upstreams.</li>
+          <li>13 integration tests in <code>tests/gateway.rs</code> against localhost mock upstreams.</li>
           <li>On macOS arm64: <code>cargo fmt --check</code>, Clippy and a release build pass.</li>
           <li>The <a href="https://github.com/wunianze666-netizen/kestrel/blob/HEAD/demo/index.html">offline demo</a> page was checked to load without network requests.</li>
         </ul>
