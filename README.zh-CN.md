@@ -1,10 +1,32 @@
-# Kestrel（中文）
+<div align="center">
 
-**本地运行的 Rust AI 网关，转发 OpenAI-compatible 请求，提供预算护栏、重复请求阻断和 SSE 流式协议保护。**
+<img src="assets/logo-mark.svg" alt="Kestrel 标志：一只悬停在闸门横杆上方的红隼" width="88" />
 
-[English](README.md) · [官网](https://wunianze666-netizen.github.io/kestrel/) · [离线演示](demo/index.html) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases) · [CI](.github/workflows/ci.yml) · [MIT 许可证](LICENSE)
+# Kestrel
 
-![Kestrel 控制台（演示数据）](assets/console.svg)
+### 守在每个 AI 请求前面的本地网关，请求到达模型之前先过它这一关。
+
+**单个 Rust 二进制，服务 Claude Code、Codex 和 OpenCode：任务级预算、重复请求阻断、SSE 流检查，转发到一个 OpenAI 或 Anthropic 兼容上游。**
+
+[![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?sort=semver&color=C4521F)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![License](https://img.shields.io/github/license/wunianze666-netizen/kestrel?color=7E93A8)](LICENSE) [![Rust](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fwunianze666-netizen%2Fkestrel%2Fmain%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&prefix=%E2%89%A5%20&label=rust&logo=rust&color=1C2733)](Cargo.toml)
+
+[English](README.md) · **简体中文**
+
+[官网](https://wunianze666-netizen.github.io/kestrel/) · [快速开始](README.md#quick-start) · [故障排查](README.md#troubleshooting) · [网关开销](README.md#overhead) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases)
+
+</div>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg" />
+  <img src="assets/hero.svg" alt="Claude Code、Codex 和 OpenCode 经过 127.0.0.1:8787 上的 Kestrel 到达一个上游。Kestrel 检查请求字节、任务预算、重复请求和 SSE 流，超预算请求返回 HTTP 400。实测开销：JSON p50 +51 µs，SSE p50 +82 µs，吞吐 15.3k / 7.4k req/s，内存 3.6–5.8 MiB。" width="1200" />
+</picture>
+</div>
+
+<div align="center">
+<img src="assets/demo.svg" alt="终端演示：kestrel init 写入配置，kestrel serve 在 127.0.0.1:8787 启动，一次请求返回 HTTP 200，一次超预算请求返回 HTTP 400 并提示调大 --max-request-bytes，/healthz 返回 ok。" width="900" />
+<br /><sub>由 <a href="scripts/brand/demo.py"><code>scripts/brand/demo.py</code></a> 以无界面方式对本地 mock 上游录制的真实会话。</sub>
+</div>
 
 > Kestrel 统计的是**请求体字节数**，以及上游主动报告的模型 token。这些都是用于护栏的用量估算，不是真实账单，也不代表费用。
 
@@ -110,6 +132,24 @@ curl -s http://127.0.0.1:8787/v1/chat/completions \
 - 没有 GUI、没有持久化、没有多上游路由或负载均衡，也不自带鉴权。
 - 不是 Magpie 的完整替代品。
 
+## 网关开销
+
+在 Apple M5（10 核）、macOS 26.5 上，用 release 构建对本进程内立即响应的 mock 上游实测，每个请求带 4 KiB 请求体和 `x-api-key`。流式回复是 22 个逐块发送的 Anthropic 风格 SSE 事件。“直连”指同一客户端不经 Kestrel 直接请求 mock，取三次运行的中位数：
+
+| 场景 | 直连 p50 | 经 Kestrel p50 | 直连 p99 | 经 Kestrel p99 | 直连吞吐 | 经 Kestrel 吞吐 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 非流式 JSON | 35 µs | 87 µs（+51 µs） | 67 µs | 108 µs（+41 µs） | 39,300 req/s | 15,300 req/s |
+| 流式 SSE | 201 µs | 285 µs（+82 µs） | 258 µs | 329 µs（+69 µs） | 23,000 req/s | 7,400 req/s |
+
+延迟是 200 次预热后的 2,000 次串行请求，使用默认参数。吞吐是 32 个并发连接持续 5 秒，并设 `--duplicate-window-ms 0`，因为默认的重复追踪器在 2 秒窗口内最多记录 4,096 个不同请求体，每秒新请求超过约 2,000 个时会返回 `duplicate_tracker_capacity`。Kestrel 常驻内存空闲时 3.6 MiB，压测后 5.8 MiB。
+
+复现：
+
+```sh
+cargo build --release --locked
+cargo run --release --locked --example overhead -- target/release/kestrel
+```
+
 ## 测试
 
 ```sh
@@ -120,4 +160,6 @@ cargo test --offline --locked
 
 ## 官网
 
-静态官网在 [`site/`](site/index.html)，是单个内嵌 CSS/SVG 的 HTML 文件，不加载外部字体、脚本或发起网络请求。仓库启用 GitHub Pages 后，[Pages workflow](.github/workflows/pages.yml) 会连同 [`assets/social-preview.png`](assets/social-preview.png) 一起发布。
+静态官网在 [`site/`](site/index.html)，是单个内嵌 CSS 的 HTML 文件，不加载外部字体、脚本或发起网络请求。[Pages workflow](.github/workflows/pages.yml) 会连同 logo、favicon、hero、终端演示和 [`assets/social-preview.png`](assets/social-preview.png) 一起发布。
+
+品牌资产在 [`assets/`](assets)：手写的 `logo.svg`、`logo-mark.svg`、`hero.svg`、`hero-dark.svg` 和 `social-preview.svg`，以及导出的 PNG 和 `favicon.ico`。重新生成：`python3 scripts/brand/hero.py`、`sh scripts/brand/export.sh`（无界面 Chrome）、`python3 -I scripts/brand/demo.py target/release/kestrel assets/demo.svg`。

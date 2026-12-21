@@ -1,10 +1,27 @@
+<div align="center">
+
+<img src="assets/logo-mark.svg" alt="Kestrel logo: a kestrel hovering over a gate bar" width="88" />
+
 # Kestrel
 
-**A local Rust gateway for Claude Code, Codex, and OpenCode that enforces request budgets, blocks runaway duplicate requests, and guards SSE streams. It forwards both OpenAI- and Anthropic-compatible APIs.**
+### A local gateway that hovers over every AI request before it reaches the model.
 
-[中文文档](README.zh-CN.md) · [Website](https://wunianze666-netizen.github.io/kestrel/) · [Offline demo](demo/index.html) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases) · [CI](.github/workflows/ci.yml) · [MIT License](LICENSE)
+**Single Rust binary for Claude Code, Codex, and OpenCode: per-task budgets, duplicate-request blocking, and SSE stream checks in front of one OpenAI- or Anthropic-compatible upstream.**
 
-![Kestrel console (demo data)](assets/console.svg)
+[![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?sort=semver&color=C4521F)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![License](https://img.shields.io/github/license/wunianze666-netizen/kestrel?color=7E93A8)](LICENSE) [![Rust](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fwunianze666-netizen%2Fkestrel%2Fmain%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&prefix=%E2%89%A5%20&label=rust&logo=rust&color=1C2733)](Cargo.toml)
+
+**English** · [简体中文](README.zh-CN.md)
+
+[Website](https://wunianze666-netizen.github.io/kestrel/) · [Quick start](#quick-start) · [Troubleshooting](#troubleshooting) · [Overhead](#overhead) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases)
+
+</div>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg" />
+  <img src="assets/hero.svg" alt="Claude Code, Codex and OpenCode flow through Kestrel on 127.0.0.1:8787 to one upstream. Kestrel checks request bytes, task budgets, duplicates and SSE streams, and stops over-budget requests with HTTP 400. Measured overhead: +51 µs p50 for JSON, +82 µs p50 for SSE, 15.3k / 7.4k req/s, 3.6–5.8 MiB memory." width="1200" />
+</picture>
+</div>
 
 - **Local only by default.** It binds to `127.0.0.1:8787`, runs as a single binary, and has no GUI. It never starts a model.
 - **Budget guardrails.** It sets per-request and per-task caps on request-body bytes and request count, and over-budget requests get a `400` whose `error.message` says which flag to change, plus `reason`, `estimate`, and `limit`.
@@ -14,6 +31,11 @@
 > Kestrel measures **request-body bytes**, plus model tokens when the upstream reports them. These are usage estimates for guardrails. They are not a bill or a cost figure.
 
 Kestrel is not a full replacement for Magpie. It covers local forwarding, budgets, duplicate blocking, and SSE checks, and nothing more. By default it listens on `127.0.0.1` only and never logs full prompts or request bodies.
+
+<div align="center">
+<img src="assets/demo.svg" alt="Terminal session: kestrel init writes the config, kestrel serve starts on 127.0.0.1:8787, a request returns HTTP 200, an over-budget request gets HTTP 400 telling you to raise --max-request-bytes, and /healthz returns ok." width="900" />
+<br /><sub>Recorded headlessly from a real session by <a href="scripts/brand/demo.py"><code>scripts/brand/demo.py</code></a> against a local mock upstream.</sub>
+</div>
 
 ## Quick start
 
@@ -195,7 +217,9 @@ The integration tests in `tests/gateway.rs` and `tests/clients.rs` use localhost
 
 ## Website
 
-The static site lives in [`site/`](site/index.html): one self-contained HTML file with inline CSS and SVG, no external fonts, scripts, or network requests. The [Pages workflow](.github/workflows/pages.yml) publishes it with [`assets/social-preview.png`](assets/social-preview.png) once GitHub Pages is enabled for the repository.
+The static site lives in [`site/`](site/index.html): one HTML file with inline CSS, no external fonts, scripts, or network requests. The [Pages workflow](.github/workflows/pages.yml) publishes it with the logo, favicon, hero, demo and [`assets/social-preview.png`](assets/social-preview.png).
+
+Brand assets live in [`assets/`](assets): hand-written `logo.svg`, `logo-mark.svg`, `hero.svg`, `hero-dark.svg` and `social-preview.svg`, plus PNG and `favicon.ico` exports. Regenerate them with `python3 scripts/brand/hero.py`, `sh scripts/brand/export.sh` (headless Chrome), and `python3 -I scripts/brand/demo.py target/release/kestrel assets/demo.svg`.
 
 ## License
 
