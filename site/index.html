@@ -3,21 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Kestrel is a local Rust AI gateway that puts budgets on agents and blocks pointless retries for OpenAI-compatible APIs.">
+<meta name="description" content="Kestrel is a local Rust gateway for Claude Code, Codex and OpenCode: per-task budgets, duplicate-request blocking and SSE checks in front of one OpenAI- or Anthropic-compatible upstream.">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32">
+<link rel="icon" href="logo-mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="logo-mark-180.png">
+<meta name="theme-color" content="#FBF7F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1620" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="dark light">
 <meta property="og:title" content="Kestrel · Local Rust AI gateway">
-<meta property="og:description" content="Budget guardrails, duplicate blocking and SSE checks for agents, on 127.0.0.1.">
+<meta property="og:description" content="Budget guardrails, duplicate blocking and SSE checks for Claude Code, Codex and OpenCode, on 127.0.0.1.">
+<meta property="og:image" content="https://wunianze666-netizen.github.io/kestrel/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
 <title>Kestrel · Local Rust AI gateway for agent budgets</title>
 <style>
 :root {
-  --bg: #0d1117; --panel: #161b22; --line: #30363d; --text: #e6edf3; --muted: #9da7b3;
-  --green: #3fb950; --blue: #58a6ff; --red: #ff7b72; --amber: #e3b341;
+  --bg: #0F1620; --panel: #17212C; --line: #2C3A49; --text: #F5E6CF; --muted: #A9B4BF;
+  --green: #3FB950; --blue: #8FB3D6; --red: #FF7B72; --amber: #EE8A4E;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
-  :root { --bg: #ffffff; --panel: #f6f8fa; --line: #d0d7de; --text: #1f2328; --muted: #57606a;
-    --green: #1a7f37; --blue: #0969da; --red: #cf222e; --amber: #9a6700; color-scheme: light; }
+  :root { --bg: #FBF7F1; --panel: #FFFFFF; --line: #E4DACB; --text: #1C2733; --muted: #55606B;
+    --green: #1A7F37; --blue: #2F5F8A; --red: #B42318; --amber: #C4521F; color-scheme: light; }
 }
 @media (prefers-contrast: more) {
   :root { --muted: var(--text); --line: var(--text); }
@@ -41,15 +50,19 @@ header.top { display: flex; flex-wrap: wrap; align-items: center; justify-conten
 .brand { display: inline-flex; align-items: center; gap: .5rem; font-weight: 700; font-size: 1.15rem; color: var(--text); text-decoration: none; }
 header nav { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
 .hero { display: grid; grid-template-columns: 1fr; gap: 2rem; padding-block: 3rem 2rem; align-items: center; }
-@media (min-width: 60rem) { .hero { grid-template-columns: 1fr 1.05fr; } }
+
 .eyebrow { font-family: var(--mono); color: var(--amber); font-size: .9rem; margin: 0; }
 h1 { font-size: clamp(2rem, 5.5vw, 3.4rem); line-height: 1.08; margin: .5rem 0 1rem; }
 .lead { font-size: 1.15rem; color: var(--muted); margin: 0 0 1.5rem; max-width: 36rem; }
 .cta { display: flex; flex-wrap: wrap; gap: .75rem; }
 .btn { display: inline-block; padding: .6rem 1.1rem; border-radius: 8px; border: 1px solid var(--line); text-decoration: none; font-weight: 600; color: var(--text); background: var(--panel); }
-.btn.primary { background: var(--green); border-color: var(--green); color: #fff; }
-@media (prefers-color-scheme: dark) { .btn.primary { color: #04260f; } }
-.console { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 10px; }
+.btn.primary { background: var(--amber); border-color: var(--amber); color: #fff; }
+@media (prefers-color-scheme: dark) { .btn.primary { color: #1C2733; } }
+.heroart { padding-block: 0 2.5rem; }
+.heroart img, .demo img { width: 100%; height: auto; display: block; border-radius: 16px; }
+.demo { margin: 0 auto; max-width: 68rem; }
+.demo img { border: 1px solid var(--line); border-radius: 12px; }
+.hero h1 { max-width: 52rem; } .hero .lead { max-width: 52rem; }
 .caption { font-size: .85rem; color: var(--muted); margin: .5rem 0 0; }
 .tag { display: inline-block; font-family: var(--mono); font-size: .75rem; padding: .05rem .45rem; border-radius: 999px; border: 1px solid currentColor; vertical-align: middle; }
 .tag.demo { color: var(--amber); } .tag.tested { color: var(--green); }
@@ -75,7 +88,7 @@ footer p { margin: .25rem 0; }
 <a class="skip" href="#main">Skip to content</a>
 <header class="wrap top">
   <a class="brand" href="./" aria-label="Kestrel home">
-    <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0d1117" stroke="#30363d"/><path d="M5 20 L13 13 L17 16 L27 8 L22 18 L14 20 Z" fill="#e3b341"/><rect x="5" y="24" width="22" height="3" rx="1.5" fill="#3fb950"/></svg>
+    <img src="logo-mark.svg" width="32" height="32" alt="">
     Kestrel
   </a>
   <nav aria-label="Sections">
@@ -93,75 +106,56 @@ footer p { margin: .25rem 0; }
 <main id="main" class="wrap">
   <div class="hero">
     <div>
-      <p class="eyebrow">127.0.0.1 · single Rust binary · MIT</p>
-      <h1>A local Rust AI gateway that gives agents a budget and stops pointless retries.</h1>
-      <p class="lead">Kestrel sits between your agent and an OpenAI-compatible API. It caps request bytes and request counts per task, rejects identical requests that repeat inside a time window, and ends broken SSE streams with an error instead of a silent success.</p>
+      <p class="eyebrow">127.0.0.1:8787 · single Rust binary · MIT</p>
+      <h1>A local gateway that hovers over every AI request before it reaches the model.</h1>
+      <p class="lead">Kestrel sits between Claude Code, Codex or OpenCode and one OpenAI- or Anthropic-compatible upstream. It caps request bytes and request counts per task, stops identical requests that repeat inside a time window, and ends broken SSE streams with an error instead of a silent success. Every refusal is an HTTP 400 that names the flag to change.</p>
       <div class="cta">
         <a class="btn primary" href="#install">Install</a>
         <a class="btn" href="https://github.com/wunianze666-netizen/kestrel">View on GitHub</a>
         <a class="btn" href="https://github.com/wunianze666-netizen/kestrel/releases">Releases</a>
       </div>
     </div>
-    <figure style="margin:0">
-      <svg class="console" viewBox="0 0 640 400" role="img" aria-labelledby="con-t con-d" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12.5">
-        <title id="con-t">Kestrel console, demo data</title>
-        <desc id="con-d">Illustrative stderr log: two requests forwarded with status 200, one duplicate rejected with 400, one task over its request cap rejected with 400, and an SSE stream aborted for empty tool calls. Task request budget bar is full at 32 of 32.</desc>
-        <rect width="640" height="400" rx="10" fill="#0d1117"/>
-        <rect width="640" height="32" rx="10" fill="#161b22"/><rect y="22" width="640" height="10" fill="#161b22"/>
-        <circle cx="18" cy="16" r="5" fill="#ff7b72"/><circle cx="36" cy="16" r="5" fill="#e3b341"/><circle cx="54" cy="16" r="5" fill="#3fb950"/>
-        <text x="74" y="20" fill="#9da7b3">kestrel serve --upstream http://127.0.0.1:8080</text>
-        <text x="626" y="20" fill="#e3b341" text-anchor="end">DEMO DATA</text>
-        <g fill="#e6edf3">
-          <text x="18" y="62"><tspan fill="#58a6ff">listening</tspan> 127.0.0.1:53817</text>
-          <text x="18" y="88"><tspan fill="#3fb950">200</tspan> POST /v1/chat/completions  412 B  json</text>
-          <text x="18" y="110"><tspan fill="#3fb950">200</tspan> POST /v1/chat/completions  388 B  sse</text>
-          <text x="18" y="132"><tspan fill="#ff7b72">400</tspan> duplicate_request         3/3 in 2000 ms</text>
-          <text x="18" y="154"><tspan fill="#ff7b72">400</tspan> task_requests_exceeded    32/32</text>
-          <text x="18" y="176"><tspan fill="#e3b341">sse</tspan> finish=tool_calls, no deltas -> empty_tool_calls</text>
-          <text x="18" y="198"><tspan fill="#9da7b3">GET</tspan> /healthz -> 200 ok</text>
-        </g>
-        <g transform="translate(18,232)">
-          <text fill="#9da7b3">task refactor-42 · requests</text>
-          <rect y="10" width="470" height="12" rx="6" fill="#21262d"/><rect y="10" width="470" height="12" rx="6" fill="#ff7b72"/>
-          <text x="604" y="21" fill="#e6edf3" text-anchor="end">32 / 32</text>
-          <text y="52" fill="#9da7b3">task refactor-42 · input bytes</text>
-          <rect y="62" width="470" height="12" rx="6" fill="#21262d"/><rect y="62" width="87" height="12" rx="6" fill="#3fb950"/>
-          <text x="604" y="73" fill="#e6edf3" text-anchor="end">1.5 / 8 MiB</text>
-          <text y="104" fill="#9da7b3">request body · per-request cap</text>
-          <rect y="114" width="470" height="12" rx="6" fill="#21262d"/><rect y="114" width="40" height="12" rx="6" fill="#58a6ff"/>
-          <text x="604" y="125" fill="#e6edf3" text-anchor="end">412 B / 1 MiB</text>
-        </g>
-        <text x="626" y="388" fill="#9da7b3" text-anchor="end" font-size="11">Illustrative values. Not measurements or billing.</text>
-      </svg>
-      <figcaption class="caption"><span class="tag demo">demo data</span> Log lines are simplified for display. The real stderr output is one JSON object per line.</figcaption>
-    </figure>
+  </div>
+
+  <div class="heroart">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="hero-dark.svg">
+      <img src="hero.svg" width="1200" height="530" alt="Claude Code, Codex and OpenCode flow through Kestrel on 127.0.0.1:8787 to one upstream. Kestrel checks request bytes, task budgets, duplicates and SSE streams, and stops over-budget requests with HTTP 400. Measured overhead: +51 µs p50 for JSON, +82 µs p50 for SSE, 15.3k / 7.4k req/s, 3.6–5.8 MiB memory.">
+    </picture>
+  </div>
+
+  <div class="heroart">
+  <figure class="demo">
+      <img src="demo.svg" width="1080" height="619" alt="Terminal session: kestrel init writes the config, kestrel serve starts on 127.0.0.1:8787, a request returns HTTP 200, an over-budget request gets HTTP 400 telling you to raise --max-request-bytes, and /healthz returns ok.">
+      <figcaption class="caption"><span class="tag tested">recorded</span> Real output from <code>scripts/brand/demo.py</code> against a local mock upstream.</figcaption>
+  </figure>
   </div>
 
   <section id="features" aria-labelledby="features-h">
     <h2 id="features-h">What it does</h2>
     <div class="grid">
       <div class="card">
-        <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="11" width="24" height="7" rx="3.5" fill="none" stroke="#3fb950" stroke-width="2"/><rect x="4" y="13" width="12" height="3" rx="1.5" fill="#3fb950"/></svg>
+        <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="11" width="24" height="7" rx="3.5" fill="none" style="stroke:var(--green)" stroke-width="2"/><rect x="4" y="13" width="12" height="3" rx="1.5" style="fill:var(--green)"/></svg>
         <h3>Budget guardrails</h3>
         <p>Per-request body-byte cap, plus per-task caps on request count and input bytes via <code>X-Kestrel-Task-Id</code>. Over budget returns <code>400</code> with <code>reason</code>, <code>estimate</code> and <code>limit</code>.</p>
       </div>
       <div class="card">
-        <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#ff7b72" stroke-width="2"/><path d="M7 21 L21 7" stroke="#ff7b72" stroke-width="2"/></svg>
+        <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" style="stroke:var(--red)" stroke-width="2"/><path d="M7 21 L21 7" style="stroke:var(--red)" stroke-width="2"/></svg>
         <h3>Duplicate blocking</h3>
         <p>Identical requests (method, path, auth, task and body) that repeat inside the window are rejected with <code>duplicate_request</code> before they reach the upstream. Only connection failures are retried, and only if you allow it.</p>
       </div>
       <div class="card">
-        <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 8h22M3 14h16M3 20h10" stroke="#58a6ff" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 8h22M3 14h16M3 20h10" style="stroke:var(--blue)" stroke-width="2" stroke-linecap="round"/></svg>
         <h3>JSON and SSE</h3>
         <p>JSON responses and server-sent events pass through in original byte order. A <code>tool_calls</code> finish with no tool deltas, or an upstream disconnect, ends the stream with an error.</p>
       </div>
       <div class="card">
-        <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 15 L11 21 L24 7" fill="none" stroke="#3fb950" stroke-width="2.5" stroke-linecap="round"/></svg>
+        <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 15 L11 21 L24 7" fill="none" style="stroke:var(--green)" stroke-width="2.5" stroke-linecap="round"/></svg>
         <h3><code>/healthz</code></h3>
         <p><code>GET /healthz</code> returns <code>200 ok</code> when the gateway is up. It does not check upstream reachability or authorization.</p>
       </div>
       <div class="card">
-        <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="6" y="12" width="16" height="12" rx="2" fill="none" stroke="#e3b341" stroke-width="2"/><path d="M9 12V9a5 5 0 0 1 10 0v3" fill="none" stroke="#e3b341" stroke-width="2"/></svg>
+        <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="6" y="12" width="16" height="12" rx="2" fill="none" style="stroke:var(--amber)" stroke-width="2"/><path d="M9 12V9a5 5 0 0 1 10 0v3" fill="none" style="stroke:var(--amber)" stroke-width="2"/></svg>
         <h3>Local privacy boundary</h3>
         <p>Binds <code>127.0.0.1:8787</code> by default. Logs leave out bodies, prompts, model text, query strings, <code>Authorization</code>, <code>x-api-key</code> and raw task IDs. No telemetry.</p>
       </div>
@@ -174,10 +168,11 @@ footer p { margin: .25rem 0; }
       <div>
         <h3>From a GitHub Release</h3>
         <p>Linux x86_64 and macOS arm64. The script verifies the archive against its <code>.sha256</code> file and installs to <code>~/.local/bin/kestrel</code>.</p>
-        <pre><code>git clone https://github.com/wunianze666-netizen/kestrel.git
-cd kestrel
-sh scripts/install.sh          # latest release
-sh scripts/install.sh v0.1.1   # a specific tag</code></pre>
+        <pre><code>curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh
+kestrel init --upstream https://api.anthropic.com
+kestrel serve
+export ANTHROPIC_BASE_URL=http://127.0.0.1:8787   # then run claude</code></pre>
+        <p>Codex and OpenCode setup: <a href="https://github.com/wunianze666-netizen/kestrel#3-point-your-agent-at-kestrel">README quick start</a>.</p>
         <p>Windows x86_64: download the ZIP and its <code>.sha256</code> from <a href="https://github.com/wunianze666-netizen/kestrel/releases">Releases</a> and verify with <code>Get-FileHash</code>.</p>
       </div>
       <div>
@@ -200,8 +195,8 @@ curl --fail http://127.0.0.1:8787/healthz</code></pre>
 
   <section id="cli" aria-labelledby="cli-h">
     <h2 id="cli-h">CLI</h2>
-    <pre><code>kestrel serve --listen 127.0.0.1:8787 --upstream http://127.0.0.1:8080 \
-  --max-task-requests 16 --duplicate-window-ms 2000</code></pre>
+    <pre><code>kestrel init --upstream http://127.0.0.1:8080   # writes ~/.config/kestrel/kestrel.env
+kestrel serve --max-task-requests 16 --duplicate-window-ms 2000</code></pre>
     <div class="scroll">
       <table>
         <thead><tr><th scope="col">Flag</th><th scope="col">Env var</th><th scope="col">Default</th></tr></thead>
@@ -224,20 +219,20 @@ curl --fail http://127.0.0.1:8787/healthz</code></pre>
     <svg class="arch" viewBox="0 0 900 220" role="img" aria-labelledby="arch-t arch-d" font-family="system-ui,sans-serif" font-size="15">
       <title id="arch-t">Request path</title>
       <desc id="arch-d">Agent sends a request to Kestrel on 127.0.0.1. Kestrel checks the request byte budget, the task budget and the duplicate window, rejecting with 400 if any fail, then forwards to the single upstream. Responses return as JSON or SSE through the stream guard, and usage goes to stderr JSON logs.</desc>
-      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9da7b3"/></marker></defs>
-      <rect x="10" y="70" width="140" height="60" rx="10" fill="#161b22" stroke="#58a6ff"/><text x="80" y="105" fill="#e6edf3" text-anchor="middle">Agent / client</text>
-      <rect x="210" y="20" width="460" height="160" rx="12" fill="#0d1117" stroke="#e3b341" stroke-width="2"/>
-      <text x="440" y="44" fill="#e3b341" text-anchor="middle" font-family="ui-monospace,monospace">kestrel · 127.0.0.1</text>
-      <rect x="230" y="62" width="130" height="44" rx="8" fill="#161b22" stroke="#3fb950"/><text x="295" y="89" fill="#e6edf3" text-anchor="middle">Byte budget</text>
-      <rect x="375" y="62" width="130" height="44" rx="8" fill="#161b22" stroke="#3fb950"/><text x="440" y="89" fill="#e6edf3" text-anchor="middle">Task budget</text>
-      <rect x="520" y="62" width="130" height="44" rx="8" fill="#161b22" stroke="#ff7b72"/><text x="585" y="89" fill="#e6edf3" text-anchor="middle">Duplicate window</text>
-      <rect x="230" y="122" width="420" height="40" rx="8" fill="#161b22" stroke="#58a6ff"/><text x="440" y="147" fill="#e6edf3" text-anchor="middle">Stream guard (JSON / SSE) · usage → stderr JSON</text>
-      <rect x="740" y="70" width="150" height="60" rx="10" fill="#161b22" stroke="#9da7b3"/><text x="815" y="98" fill="#e6edf3" text-anchor="middle">Upstream</text><text x="815" y="117" fill="#9da7b3" text-anchor="middle" font-size="12">OpenAI-compatible</text>
-      <path d="M150 92 H222" stroke="#9da7b3" stroke-width="2" marker-end="url(#ah)"/>
-      <path d="M670 92 H732" stroke="#9da7b3" stroke-width="2" marker-end="url(#ah)"/>
-      <path d="M740 115 H670" stroke="#9da7b3" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ah)"/>
-      <path d="M222 140 H150 V128" stroke="#9da7b3" stroke-width="2" stroke-dasharray="5 4" fill="none" marker-end="url(#ah)"/>
-      <text x="440" y="205" fill="#ff7b72" text-anchor="middle" font-size="13">Any failed check → 400 with reason, before the upstream is contacted</text>
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
+      <rect style="fill:var(--panel);stroke:var(--blue)" x="10" y="70" width="140" height="60" rx="10"/><text x="80" y="96" style="fill:var(--text)" text-anchor="middle" font-size="13.5">Claude Code</text><text x="80" y="114" style="fill:var(--text)" text-anchor="middle" font-size="13.5">Codex · OpenCode</text>
+      <rect style="fill:var(--bg);stroke:var(--amber)" x="210" y="20" width="460" height="160" rx="12" stroke-width="2"/>
+      <text x="440" y="44" style="fill:var(--amber)" text-anchor="middle" font-family="ui-monospace,monospace">kestrel · 127.0.0.1</text>
+      <rect style="fill:var(--panel);stroke:var(--green)" x="230" y="62" width="130" height="44" rx="8"/><text x="295" y="89" style="fill:var(--text)" text-anchor="middle">Byte budget</text>
+      <rect style="fill:var(--panel);stroke:var(--green)" x="375" y="62" width="130" height="44" rx="8"/><text x="440" y="89" style="fill:var(--text)" text-anchor="middle">Task budget</text>
+      <rect style="fill:var(--panel);stroke:var(--red)" x="520" y="62" width="130" height="44" rx="8"/><text x="585" y="89" style="fill:var(--text)" text-anchor="middle">Duplicate window</text>
+      <rect style="fill:var(--panel);stroke:var(--blue)" x="230" y="122" width="420" height="40" rx="8"/><text x="440" y="147" style="fill:var(--text)" text-anchor="middle">Stream guard (JSON / SSE) · usage → stderr JSON</text>
+      <rect style="fill:var(--panel);stroke:var(--muted)" x="740" y="70" width="150" height="60" rx="10"/><text x="815" y="98" style="fill:var(--text)" text-anchor="middle">Upstream</text><text x="815" y="117" style="fill:var(--muted)" text-anchor="middle" font-size="12">OpenAI or Anthropic API</text>
+      <path d="M150 92 H222" style="stroke:var(--muted)" stroke-width="2" marker-end="url(#ah)"/>
+      <path d="M670 92 H732" style="stroke:var(--muted)" stroke-width="2" marker-end="url(#ah)"/>
+      <path d="M740 115 H670" style="stroke:var(--muted)" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ah)"/>
+      <path d="M222 140 H150 V128" style="stroke:var(--muted)" stroke-width="2" stroke-dasharray="5 4" fill="none" marker-end="url(#ah)"/>
+      <text x="440" y="205" style="fill:var(--red)" text-anchor="middle" font-size="13">Any failed check → 400 with reason, before the upstream is contacted</text>
     </svg>
     <p>One upstream, in-memory state (up to 4096 tasks and 4096 active duplicate digests), reset on restart. Details: <a href="https://github.com/wunianze666-netizen/kestrel/blob/HEAD/docs/architecture.md">architecture notes</a>.</p>
   </section>
@@ -266,7 +261,8 @@ curl --fail http://127.0.0.1:8787/healthz</code></pre>
       <div class="card">
         <h3><span class="tag tested">tested</span> Measured facts</h3>
         <ul class="facts">
-          <li>13 integration tests in <code>tests/gateway.rs</code> against localhost mock upstreams.</li>
+          <li>21 tests, including replays of real Claude Code, Codex and OpenCode requests in <code>tests/clients.rs</code>.</li>
+          <li>Overhead on an Apple M5 against a local mock: +51 µs p50 for JSON, +82 µs p50 for SSE, 15.3k / 7.4k req/s, 3.6–5.8 MiB RSS. Reproduce with <code>cargo run --release --example overhead</code>.</li>
           <li>On macOS arm64: <code>cargo fmt --check</code>, Clippy and a release build pass.</li>
           <li>The <a href="https://github.com/wunianze666-netizen/kestrel/blob/HEAD/demo/index.html">offline demo</a> page was checked to load without network requests.</li>
         </ul>
@@ -274,8 +270,8 @@ curl --fail http://127.0.0.1:8787/healthz</code></pre>
       <div class="card">
         <h3><span class="tag demo">demo</span> Not measurements</h3>
         <ul class="facts">
-          <li>Console values on this page and in the social preview are illustrative.</li>
-          <li>Kestrel publishes no performance benchmarks.</li>
+          <li>The architecture diagram is illustrative.</li>
+          <li>Overhead numbers come from one machine and a mock that replies instantly. They do not include model time.</li>
           <li>Usage figures are guardrail estimates, not a bill, and no savings amount is claimed.</li>
         </ul>
       </div>

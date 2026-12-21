@@ -1,33 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">
-  <title>Kestrel: local Rust AI gateway with agent budgets and duplicate blocking (demo data)</title>
-  <rect width="1280" height="640" fill="#0d1117"/>
-  <g transform="translate(72,92)">
-    <rect width="56" height="56" rx="12" fill="#161b22" stroke="#30363d" stroke-width="2"/>
-    <path d="M9 35 L23 23 L30 28 L47 14 L38 31 L24 35 Z" fill="#e3b341"/>
-    <rect x="9" y="42" width="38" height="5" rx="2.5" fill="#3fb950"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="t">
+  <title id="t">Kestrel: local Rust gateway for Claude Code, Codex and OpenCode. Over-budget requests get HTTP 400 with the flag to change.</title>
+  <rect width="1280" height="640" fill="#0F1620"/>
+  <rect x="0" y="0" width="1280" height="8" fill="#D9622B"/>
+  <g transform="translate(80 92) scale(1.75)">
+<rect width="64" height="64" rx="14" fill="#1C2733"/>
+  <path d="M30 24 L4 12 L9 22 L25 34 Z" fill="#D9622B"/>
+  <path d="M34 24 L60 12 L55 22 L39 34 Z" fill="#D9622B"/>
+  <path d="M4 12 L9 22 L13 19 Z M60 12 L55 22 L51 19 Z" fill="#1C2733" opacity=".55"/>
+  <path d="M32 15 C36.5 15 38 19.5 37 24 L35 38 L38.5 45 L25.5 45 L29 38 L27 24 C26 19.5 27.5 15 32 15 Z" fill="#EE8A4E"/>
+  <rect x="25.5" y="43" width="13" height="2.4" fill="#1C2733" opacity=".55"/>
+  <circle cx="32" cy="19.5" r="5" fill="#A9BED2"/>
+  <circle cx="33.6" cy="19" r="1.2" fill="#1C2733"/>
+  <rect x="11" y="50" width="42" height="5" rx="2.5" fill="#F5E6CF"/>
   </g>
-  <text x="148" y="140" font-size="64" font-weight="700" fill="#e6edf3">Kestrel</text>
-  <text x="72" y="214" font-size="34" fill="#e6edf3" font-family="system-ui,-apple-system,'Segoe UI',sans-serif">Local Rust AI gateway.</text>
-  <text x="72" y="260" font-size="34" fill="#e6edf3" font-family="system-ui,-apple-system,'Segoe UI',sans-serif">Give agents a budget and stop pointless retries.</text>
-  <g font-size="22" fill="#9da7b3">
-    <text x="72" y="330"><tspan fill="#3fb950">■</tspan> budget guardrails</text>
-    <text x="72" y="368"><tspan fill="#ff7b72">■</tspan> duplicate blocking</text>
-    <text x="72" y="406"><tspan fill="#58a6ff">■</tspan> JSON / SSE guard</text>
-    <text x="72" y="444"><tspan fill="#e3b341">■</tspan> 127.0.0.1 · /healthz</text>
+  <g font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="214" y="160" font-size="78" font-weight="700" fill="#F5E6CF" letter-spacing="-1">kestrel</text>
+    <text x="80" y="268" font-size="40" font-weight="600" fill="#F5E6CF">A local gateway that hovers over every</text>
+    <text x="80" y="318" font-size="40" font-weight="600" fill="#F5E6CF">AI request before it reaches the model.</text>
+    <text x="80" y="370" font-size="24" fill="#A9B4BF">Claude Code · Codex · OpenCode → kestrel on 127.0.0.1:8787 → one upstream</text>
   </g>
-  <g transform="translate(560,300)" font-size="17">
-    <rect width="648" height="252" rx="12" fill="#161b22" stroke="#30363d" stroke-width="2"/>
-    <circle cx="22" cy="20" r="6" fill="#ff7b72"/><circle cx="42" cy="20" r="6" fill="#e3b341"/><circle cx="62" cy="20" r="6" fill="#3fb950"/>
-    <text x="630" y="26" fill="#e3b341" text-anchor="end" font-size="14">DEMO DATA</text>
-    <g fill="#e6edf3">
-      <text x="22" y="66"><tspan fill="#3fb950">200</tspan> /v1/chat/completions   412 B  sse</text>
-      <text x="22" y="96"><tspan fill="#ff7b72">429</tspan> duplicate_request      3/3</text>
-      <text x="22" y="126"><tspan fill="#ff7b72">429</tspan> task_requests_exceeded 32/32</text>
-    </g>
-    <text x="22" y="168" fill="#9da7b3" font-size="15">task refactor-42 · requests</text>
-    <rect x="22" y="180" width="500" height="14" rx="7" fill="#21262d"/><rect x="22" y="180" width="500" height="14" rx="7" fill="#ff7b72"/>
-    <text x="626" y="193" fill="#e6edf3" text-anchor="end">32 / 32</text>
-    <text x="22" y="230" fill="#9da7b3" font-size="13">Illustrative values, not measurements or billing.</text>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20">
+    <rect x="80" y="408" width="1120" height="128" rx="14" fill="#17212C" stroke="#2C3A49"/>
+    <text y="448"><tspan x="108" fill="#3FB950">200</tspan><tspan x="168" fill="#D5DCE3">/v1/messages</tspan><tspan x="480" fill="#A9B4BF">forwarded, SSE bytes unchanged</tspan></text>
+    <text y="480"><tspan x="108" fill="#FF7B72">400</tspan><tspan x="168" fill="#D5DCE3">request_bytes_exceeded</tspan><tspan x="480" fill="#A9B4BF">→ raise --max-request-bytes</tspan></text>
+    <text y="512"><tspan x="108" fill="#FF7B72">400</tspan><tspan x="168" fill="#D5DCE3">duplicate_request</tspan><tspan x="480" fill="#A9B4BF">x-should-retry: false</tspan></text>
   </g>
-  <text x="72" y="590" font-size="20" fill="#9da7b3">single binary · no telemetry · MIT</text>
+  <g font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22">
+    <text x="80" y="590" fill="#EE8A4E" font-weight="700">+51 µs<tspan fill="#A9B4BF" font-weight="400"> p50 JSON</tspan></text>
+    <text x="330" y="590" fill="#EE8A4E" font-weight="700">+82 µs<tspan fill="#A9B4BF" font-weight="400"> p50 SSE</tspan></text>
+    <text x="570" y="590" fill="#EE8A4E" font-weight="700">3.6–5.8 MiB<tspan fill="#A9B4BF" font-weight="400"> RSS</tspan></text>
+    <text x="1200" y="590" fill="#A9B4BF" text-anchor="end">single Rust binary · MIT</text>
+  </g>
 </svg>
