@@ -19,12 +19,16 @@ pub struct Tokens {
 
 impl Tokens {
     pub fn from_json(body: &Value) -> Self {
-        let usage = &body["usage"];
-        let usage = if usage.is_null() {
-            &body["response"]["usage"]
-        } else {
-            usage
-        };
+        // OpenAI puts usage at the top level, the Responses API under
+        // `response`, and Anthropic's `message_start` event under `message`.
+        let usage = [
+            &body["usage"],
+            &body["response"]["usage"],
+            &body["message"]["usage"],
+        ]
+        .into_iter()
+        .find(|usage| !usage.is_null())
+        .unwrap_or(&Value::Null);
         Self {
             input: usage["input_tokens"]
                 .as_u64()
@@ -157,5 +161,40 @@ impl Drop for Report {
                 "task": task,
             })
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Tokens;
+    use serde_json::json;
+
+    #[test]
+    fn reads_usage_from_openai_responses_and_anthropic_shapes() {
+        for (body, input, output) in [
+            (
+                json!({"usage": {"prompt_tokens": 3, "completion_tokens": 2}}),
+                3,
+                2,
+            ),
+            (
+                json!({"response": {"usage": {"input_tokens": 4, "output_tokens": 1}}}),
+                4,
+                1,
+            ),
+            // Anthropic message_start: input tokens live under `message`.
+            (
+                json!({"type": "message_start", "message": {"usage": {"input_tokens": 9, "output_tokens": 1}}}),
+                9,
+                1,
+            ),
+        ] {
+            let tokens = Tokens::from_json(&body);
+            assert_eq!(
+                (tokens.input, tokens.output),
+                (Some(input), Some(output)),
+                "{body}"
+            );
+        }
     }
 }
