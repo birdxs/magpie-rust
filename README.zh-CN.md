@@ -16,10 +16,12 @@ Kestrel 不是 Magpie 的完整替代品。它只覆盖本地转发、预算、�
 
 ```sh
 git clone <本仓库地址> kestrel && cd kestrel
-./scripts/install.sh          # 等同于 cargo build --release --locked
+cargo build --release --locked
 ```
 
 也可以直接用 `cargo install --path . --locked`，把二进制装到 `~/.cargo/bin`。
+
+预编译安装、容器和健康检查见[部署说明](docs/deployment.md)，各平台的验证范围见[支持矩阵](docs/support-matrix.md)。
 
 ## 最小命令
 
@@ -103,4 +105,4 @@ curl -s http://127.0.0.1:8787/v1/chat/completions \
 cargo test --offline --locked
 ```
 
-`tests/gateway.rs` 中的 11 项集成测试只连接本机 mock 上游，不需要联网或模型。
+`tests/gateway.rs` 中的集成测试只连接本机 mock 上游。依赖下载后，测试不需要互联网或模型。

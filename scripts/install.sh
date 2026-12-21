@@ -1,9 +1,81 @@
-#!/usr/bin/env sh
-# Build Kestrel locally. No network calls beyond Cargo's own dependency fetch.
-# Pass --offline to build from an already-populated Cargo cache.
+#!/bin/sh
 set -eu
-cd "$(dirname "$0")/.."
-command -v cargo >/dev/null 2>&1 || { echo "cargo not found: install Rust from https://rustup.rs" >&2; exit 1; }
-cargo build --release --locked "$@"
-echo "Built ./target/release/kestrel"
-echo "Run:   ./target/release/kestrel serve --upstream http://127.0.0.1:8080"
+
+usage() {
+    printf '%s\n' 'Usage: install.sh [vMAJOR.MINOR.PATCH]' \
+        'Installs the requested release, or the latest release, to ~/.local/bin.' \
+        'Set KESTREL_INSTALL_DIR to override the destination.'
+}
+
+fail() {
+    printf 'kestrel install: %s\n' "$*" >&2
+    exit 1
+}
+
+case "${1-}" in
+    --help|-h) usage; exit 0 ;;
+esac
+[ "$#" -le 1 ] || fail "expected at most one release tag"
+
+case "$(uname -s):$(uname -m)" in
+    Linux:x86_64) target=x86_64-unknown-linux-gnu ;;
+    Darwin:arm64) target=aarch64-apple-darwin ;;
+    *) fail "prebuilt installer supports Linux x86_64 and macOS arm64. See docs/support-matrix.md." ;;
+esac
+
+download() {
+    # Ignore curl config files. Use only HTTPS for the request and its redirects.
+    curl -q --fail --silent --show-error --location \
+        --proto '=https' --proto-redir '=https' "$@"
+}
+
+releases=https://github.com/wunianze666-netizen/kestrel/releases
+if [ "$#" -eq 1 ]; then
+    tag=$1
+else
+    latest=$(download --output /dev/null --write-out '%{url_effective}' "$releases/latest") ||
+        fail "could not resolve the latest release. Build from source with cargo build --release --locked."
+    case "$latest" in
+        "$releases/tag/"*) tag=${latest#"$releases/tag/"} ;;
+        *) fail "no latest release found. Build from source with cargo build --release --locked." ;;
+    esac
+fi
+case "$tag" in
+    *[!v0-9.]*) fail "expected a stable release tag such as v0.1.0" ;;
+esac
+printf '%s\n' "$tag" | LC_ALL=C grep -Exq 'v[0-9]+\.[0-9]+\.[0-9]+' ||
+    fail "expected a stable release tag such as v0.1.0"
+
+archive=kestrel-$tag-$target.tar.gz
+destination=${KESTREL_INSTALL_DIR:-"$HOME/.local/bin"}
+work_dir=$(mktemp -d)
+pending=
+cleanup() {
+    [ -z "$pending" ] || rm -f -- "$pending"
+    rm -rf -- "$work_dir"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+download --output "$work_dir/$archive" "$releases/download/$tag/$archive"
+download --output "$work_dir/$archive.sha256" "$releases/download/$tag/$archive.sha256"
+if command -v sha256sum >/dev/null 2>&1; then
+    hash=$(sha256sum < "$work_dir/$archive")
+elif command -v shasum >/dev/null 2>&1; then
+    hash=$(shasum -a 256 < "$work_dir/$archive")
+else
+    fail "sha256sum or shasum is required"
+fi
+[ "$(cat "$work_dir/$archive.sha256")" = "${hash%% *}  $archive" ] ||
+    fail "checksum mismatch for $archive"
+
+# Extract only the expected executable via stdout, without unpacking archive paths.
+tar -xOzf "$work_dir/$archive" kestrel > "$work_dir/kestrel"
+[ -s "$work_dir/kestrel" ] || fail "archive contains an empty executable"
+mkdir -p -- "$destination"
+[ ! -d "$destination/kestrel" ] || fail "$destination/kestrel is a directory"
+pending=$(mktemp "$destination/.kestrel.XXXXXXXX")
+install -m 755 -- "$work_dir/kestrel" "$pending"
+mv -f -- "$pending" "$destination/kestrel"
+pending=
+printf 'Installed %s/kestrel (%s)\n' "$destination" "$tag"

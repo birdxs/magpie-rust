@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Kestrel is a local Rust gateway for OpenAI-compatible APIs with request budgets and SSE checks.">
+  <title>Kestrel · Local API gateway</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" href="./">Kestrel</a>
+    <a href="https://github.com/wunianze666-netizen/kestrel">GitHub</a>
+  </header>
+  <main class="wrap">
+    <h1>Local gateway for OpenAI-compatible APIs</h1>
+    <p class="intro">Set request budgets, block duplicate requests, and check server-sent events before they reach your client.</p>
+    <nav aria-label="On this page">
+      <a href="#install">Install</a>
+      <a href="#cli">CLI</a>
+      <a href="#budgets">Budget guardrails</a>
+      <a href="#sse">SSE</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#limits">Limits</a>
+    </nav>
+
+    <section id="install">
+      <h2>Install</h2>
+      <p>In a checkout with stable Rust, build with <code>cargo build --release --locked</code>. For prebuilt archives and instructions, see <a href="https://github.com/wunianze666-netizen/kestrel/releases">GitHub Releases</a> and the <a href="https://github.com/wunianze666-netizen/kestrel/blob/HEAD/docs/deployment.md">deployment guide</a>.</p>
+    </section>
+
+    <section id="cli">
+      <h2>CLI</h2>
+      <pre><code>kestrel --version
+kestrel --help
+kestrel serve --help</code></pre>
+      <p>Set the upstream with <code>--upstream</code>. The gateway binds to a loopback address by default and prints the selected port to stderr.</p>
+    </section>
+
+    <section id="budgets">
+      <h2>Budget guardrails</h2>
+      <p>Cap request-body bytes and use <code>X-Kestrel-Task-Id</code> to apply cumulative request and byte limits. Requests that exceed a budget return HTTP 429.</p>
+    </section>
+
+    <section id="sse">
+      <h2>Server-sent events</h2>
+      <p>Kestrel preserves event byte order. It interrupts a response if an upstream disconnects or finishes a tool call without usable tool deltas.</p>
+    </section>
+
+    <section id="privacy">
+      <h2>Privacy</h2>
+      <p>The gateway forwards the client's authorization header to the configured upstream. It does not read key files. Its logs omit authorization headers, request bodies, and model text.</p>
+    </section>
+
+    <section id="limits">
+      <h2>Limits</h2>
+      <p>Kestrel uses one upstream and resets budgets when restarted. Budgets use input bytes and request counts. See the <a href="https://github.com/wunianze666-netizen/kestrel/blob/HEAD/docs/support-matrix.md">support matrix</a> for platform targets and protocol limits.</p>
+    </section>
+  </main>
+  <footer class="wrap"><a href="https://github.com/wunianze666-netizen/kestrel/blob/HEAD/LICENSE">MIT License</a></footer>
+</body>
+</html>

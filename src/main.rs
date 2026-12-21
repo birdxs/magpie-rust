@@ -16,6 +16,7 @@ use axum::{
     extract::{Request, State},
     http::{HeaderMap, Method, StatusCode, header},
     response::{IntoResponse, Response},
+    routing::get,
 };
 use clap::{Args, Parser, Subcommand};
 use futures_util::{Stream, StreamExt, pin_mut};
@@ -99,7 +100,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
         "{}",
         json!({"event": "listening", "address": listener.local_addr()?})
     );
-    axum::serve(listener, Router::new().fallback(proxy).with_state(state)).await?;
+    let app = Router::new()
+        .route("/healthz", get(|| async { "ok\n" }))
+        .fallback(proxy)
+        .with_state(state);
+    axum::serve(listener, app).await?;
     Ok(())
 }
 

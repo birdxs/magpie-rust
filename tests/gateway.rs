@@ -238,6 +238,19 @@ async fn forwards_json_and_defaults_to_loopback() {
 }
 
 #[tokio::test]
+async fn health_check_is_local() {
+    let gateway = Gateway::start(&[]).await;
+    let response = client().get(gateway.url("/healthz")).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(!response.headers().contains_key("x-kestrel-estimate-bytes"));
+    assert_eq!(response.text().await.unwrap(), "ok\n");
+
+    let response = client().head(gateway.url("/healthz")).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(response.bytes().await.unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn forwards_sse_bytes_in_order() {
     let gateway = Gateway::start(&[]).await;
     let response = client().get(gateway.url("/sse")).send().await.unwrap();

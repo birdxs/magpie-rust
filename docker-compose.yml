@@ -1,0 +1,7 @@
+services:
+  kestrel:
+    build: .
+    environment:
+      KESTREL_UPSTREAM: ${KESTREL_UPSTREAM:?Set KESTREL_UPSTREAM to an HTTP(S) upstream reachable from the container}
+    ports:
+      - "127.0.0.1:8787:8787"

@@ -18,11 +18,13 @@ Kestrel is not a full replacement for Magpie. It covers local forwarding, budget
 ## Quick start
 
 ```sh
-./scripts/install.sh            # cargo build --release --locked
+cargo build --release --locked
 ./target/release/kestrel serve --upstream http://127.0.0.1:8080
 ```
 
 Kestrel prints the address it actually bound to as a JSON event on stderr, for example `{"event":"listening","address":"127.0.0.1:53817"}`. Point your client's base URL at that address. The client's `Authorization` header is passed through, and Kestrel does not read any key files.
+
+See [deployment](docs/deployment.md) for release installation, containers, and health checks, [support matrix](docs/support-matrix.md) for platform coverage, and [architecture](docs/architecture.md) for the request path.
 
 ## Configuration
 
@@ -54,7 +56,7 @@ To get a cross-request budget, send `X-Kestrel-Task-Id: <1-64 chars of [A-Za-z0-
 cargo test --offline --locked
 ```
 
-The 11 integration tests in `tests/gateway.rs` talk only to a mock upstream on localhost. They need no network and no model.
+The integration tests in `tests/gateway.rs` use localhost mock upstreams. Once dependencies are available, they need no internet connection or model.
 
 ## License
 

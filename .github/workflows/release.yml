@@ -1,0 +1,130 @@
+name: Release
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v[0-9]*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and test ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            extension: tar.gz
+            binary: kestrel
+          - runner: macos-15
+            target: aarch64-apple-darwin
+            extension: tar.gz
+            binary: kestrel
+          - runner: windows-2022
+            target: x86_64-pc-windows-msvc
+            extension: zip
+            binary: kestrel.exe
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Prepare Rust
+        run: rustup target add --toolchain stable ${{ matrix.target }}
+      - name: Validate version
+        id: version
+        shell: python {0}
+        run: |
+          import json
+          import os
+          import re
+          import subprocess
+
+          metadata = subprocess.check_output(["cargo", "+stable", "metadata", "--locked", "--no-deps", "--format-version", "1"])
+          version = next(package["version"] for package in json.loads(metadata)["packages"] if package["name"] == "kestrel")
+          if os.environ["GITHUB_EVENT_NAME"] == "push":
+              if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or os.environ["GITHUB_REF"] != f"refs/tags/v{version}":
+                  raise SystemExit(f"Release tag must match the stable Cargo version v{version}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print(f"number={version}", file=output)
+      - name: Run mock tests and build release
+        shell: bash
+        run: |
+          cargo +stable test --locked --target ${{ matrix.target }}
+          cargo +stable build --release --locked --target ${{ matrix.target }}
+      - name: Check CLI and package release assets
+        shell: python {0}
+        env:
+          VERSION: ${{ steps.version.outputs.number }}
+          TARGET: ${{ matrix.target }}
+          EXTENSION: ${{ matrix.extension }}
+          BINARY: ${{ matrix.binary }}
+        run: |
+          import hashlib
+          import os
+          from pathlib import Path
+          import subprocess
+          import tarfile
+          import zipfile
+
+          version, target, extension, binary = (os.environ[key] for key in ("VERSION", "TARGET", "EXTENSION", "BINARY"))
+          executable = Path("target", target, "release", binary).resolve()
+          cli_version = subprocess.check_output([executable, "--version"], text=True).strip()
+          if cli_version != f"kestrel {version}":
+              raise SystemExit(f"Unexpected CLI version: {cli_version}")
+          subprocess.run([executable, "--help"], check=True)
+          subprocess.run([executable, "serve", "--help"], check=True)
+
+          archive = Path("dist", f"kestrel-v{version}-{target}.{extension}")
+          archive.parent.mkdir()
+          entries = {binary: executable, "LICENSE": Path("LICENSE"), "README.md": Path("README.md")}
+          if extension == "zip":
+              with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+                  for name, source in entries.items():
+                      bundle.write(source, name)
+          else:
+              with tarfile.open(archive, "w:gz") as bundle:
+                  for name, source in entries.items():
+                      bundle.add(source, arcname=name)
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          archive.with_suffix(archive.suffix + ".sha256").write_bytes(f"{digest}  {archive.name}\n".encode("ascii"))
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kestrel-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: dist
+          pattern: kestrel-*
+          merge-multiple: true
+      - name: Verify and publish release assets
+        working-directory: dist
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          archives=(*.tar.gz *.zip)
+          checksums=(*.sha256)
+          [[ "${#archives[@]}" == 3 && "${#checksums[@]}" == 3 ]]
+          for archive in "${archives[@]}"; do
+            sha256sum --strict --check "$archive.sha256"
+          done
+          gh release create "$GITHUB_REF_NAME" "${archives[@]}" "${checksums[@]}" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
