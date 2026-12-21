@@ -12,7 +12,7 @@
 
 [English](README.md) · **简体中文**
 
-[官网](https://wunianze666-netizen.github.io/kestrel/) · [快速开始](README.md#quick-start) · [故障排查](README.md#troubleshooting) · [网关开销](README.md#overhead) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases)
+[官网](https://wunianze666-netizen.github.io/kestrel/) · [快速开始](README.md#quick-start) · [桌面 App](#桌面-app) · [故障排查](README.md#troubleshooting) · [网关开销](README.md#overhead) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases)
 
 </div>
 
@@ -60,6 +60,30 @@ curl --fail http://127.0.0.1:8787/healthz
 ```
 
 更多预编译安装、容器和健康检查细节见[部署说明](docs/deployment.md)，各平台的验证范围见[支持矩阵](docs/support-matrix.md)。
+
+## 桌面 App
+
+Kestrel 桌面版（`app/`，Tauri 2）包装同一个 `kestrel` 二进制：一键启动和停止网关，像 `kestrel init` 一样写配置，为 Claude Code、Codex、OpenCode 显示可复制的接入命令，并可修改预算和重复窗口。面板每秒读取网关本机的 `GET /kestrel/status`，显示各任务的预算进度条、上游连通性、p50/p99 延迟，以及最近请求（被拦下的标红并显示原因）。亮暗主题和界面语言跟随系统（英文或简体中文，可在顶栏手动切换）。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/app-dashboard-zh-dark.png" />
+  <img src="docs/screenshots/app-dashboard-zh-light.png" alt="Kestrel 桌面版面板：上游可连接、p50 和 p99 延迟、三个任务预算进度条（其中一个已用满），以及请求列表，两条被拦下的请求标红并显示原因。" width="900" />
+</picture>
+
+[Desktop workflow](.github/workflows/desktop.yml) 会构建 macOS arm64（`.dmg`）、Windows x64（`.msi` 和安装 `.exe`）、Linux x64（`.AppImage` 和 `.deb`），作为 workflow artifacts 提供。目前还没有发布到 Release，也没有签名，macOS Gatekeeper 和 Windows SmartScreen 会给出警告。本地构建：
+
+```sh
+cargo build --release --locked
+mkdir -p app/src-tauri/binaries
+cp target/release/kestrel "app/src-tauri/binaries/kestrel-$(rustc -vV | sed -n 's/host: //p')"
+cd app && npm ci && npx tauri build
+```
+
+`npm test`（vitest）和 `npm run screenshots`（无界面 Chrome，接 mock 状态数据）不打开窗口即可测试界面；`app/src-tauri` 下的 `cargo test` 会驱动真实二进制完成 init、启动、读取状态、停止。
+
+### 状态接口
+
+`GET /kestrel/status` 只响应来自回环地址且 `Host` 为本机的请求（其他请求返回 `403`，也能挡住 DNS rebinding 网页）。返回字段：`version`、`uptime_s`、`config`（监听地址、上游和全部预算参数）、`upstream`（每 10 秒 TCP 探测一次的 `reachable`、`target`、`connect_ms`、`error`）、`latency`（已转发请求的 `samples`、`p50_ms`、`p99_ms`）、`tasks`（按任务标识列出 `requests` 和 `input_bytes` 的 `used` / `limit` / `remaining`，以及 `output_bytes` 和 `model_tokens`）、`recent_requests`（最近 200 条：`method`、不含查询串的 `path`、`status`、`duration_ms`、`blocked`、`reason`、`task`）。不包含任何 API key、请求体、查询串或模型文本。
 
 ## 最小命令
 
