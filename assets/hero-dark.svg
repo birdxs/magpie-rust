@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 530" width="1200" height="530" role="img" aria-labelledby="title desc">
+  <title id="title">Kestrel: Claude Code, Codex and OpenCode pass through Kestrel on 127.0.0.1 before reaching the upstream API</title>
+  <desc id="desc">Three client boxes on the left flow into the Kestrel gateway in the middle, which checks request budget, task budget, duplicates and SSE streams, then forwards to one upstream on the right. Over-budget requests are stopped with HTTP 400 and a message naming the flag to change. Measured overhead on an Apple M5 with a local mock upstream: p50 added latency 51 microseconds for JSON and 82 for SSE, throughput 15.3 thousand and 7.4 thousand requests per second, memory 3.6 to 5.8 MiB.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#7E93A8"/>
+    </marker>
+    <marker id="stop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#FF7B72"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="530" rx="24" fill="#0F1620"/>
+  <g font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="60" y="74" font-size="34" font-weight="700" fill="#F5E6CF">Hover over every request before it reaches the model.</text>
+    <text x="60" y="108" font-size="18" fill="#A9B4BF">Local Rust gateway · budgets · duplicate blocking · SSE checks · listens on 127.0.0.1:8787</text>
+
+    <rect x="60" y="160" width="296" height="68" rx="12" fill="#17212C" stroke="#2C3A49"/>
+    <text x="82" y="190" font-size="20" font-weight="600" fill="#F5E6CF">Claude Code</text>
+    <text x="82" y="212" font-size="12.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#A9B4BF">Anthropic Messages · x-api-key</text>
+    <path d="M356 194 C 392 194, 392 284, 418 284" fill="none" stroke="#7E93A8" stroke-width="2.5" marker-end="url(#arrow)"/>
+    <rect x="60" y="252" width="296" height="68" rx="12" fill="#17212C" stroke="#2C3A49"/>
+    <text x="82" y="282" font-size="20" font-weight="600" fill="#F5E6CF">Codex</text>
+    <text x="82" y="304" font-size="12.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#A9B4BF">OpenAI Responses · Bearer</text>
+    <path d="M356 286 C 392 286, 392 284, 418 284" fill="none" stroke="#7E93A8" stroke-width="2.5" marker-end="url(#arrow)"/>
+    <rect x="60" y="344" width="296" height="68" rx="12" fill="#17212C" stroke="#2C3A49"/>
+    <text x="82" y="374" font-size="20" font-weight="600" fill="#F5E6CF">OpenCode</text>
+    <text x="82" y="396" font-size="12.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#A9B4BF">Chat Completions · Bearer</text>
+    <path d="M356 378 C 392 378, 392 284, 418 284" fill="none" stroke="#7E93A8" stroke-width="2.5" marker-end="url(#arrow)"/>
+    <rect x="424" y="150" width="352" height="268" rx="18" fill="#17212C" stroke="#EE8A4E" stroke-width="2.5"/>
+    <g transform="translate(446 170) scale(0.8125)">
+<rect width="64" height="64" rx="14" fill="#1C2733"/>
+  <path d="M30 24 L4 12 L9 22 L25 34 Z" fill="#D9622B"/>
+  <path d="M34 24 L60 12 L55 22 L39 34 Z" fill="#D9622B"/>
+  <path d="M4 12 L9 22 L13 19 Z M60 12 L55 22 L51 19 Z" fill="#1C2733" opacity=".55"/>
+  <path d="M32 15 C36.5 15 38 19.5 37 24 L35 38 L38.5 45 L25.5 45 L29 38 L27 24 C26 19.5 27.5 15 32 15 Z" fill="#EE8A4E"/>
+  <rect x="25.5" y="43" width="13" height="2.4" fill="#1C2733" opacity=".55"/>
+  <circle cx="32" cy="19.5" r="5" fill="#A9BED2"/>
+  <circle cx="33.6" cy="19" r="1.2" fill="#1C2733"/>
+  <rect x="11" y="50" width="42" height="5" rx="2.5" fill="#F5E6CF"/>
+    </g>
+    <text x="510" y="198" font-size="26" font-weight="700" fill="#EE8A4E">kestrel</text>
+    <text x="510" y="220" font-size="13.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#A9B4BF">127.0.0.1:8787</text>
+    <path d="M450 257 l5 5 l10 -11" fill="none" stroke="#3FB950" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="476" y="262" font-size="15.5" fill="#F5E6CF">request bytes ≤ --max-request-bytes</text>
+    <path d="M450 291 l5 5 l10 -11" fill="none" stroke="#3FB950" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="476" y="296" font-size="15.5" fill="#F5E6CF">task budget per X-Kestrel-Task-Id</text>
+    <path d="M450 325 l5 5 l10 -11" fill="none" stroke="#3FB950" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="476" y="330" font-size="15.5" fill="#F5E6CF">identical requests in 2 s window</text>
+    <path d="M450 359 l5 5 l10 -11" fill="none" stroke="#3FB950" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="476" y="364" font-size="15.5" fill="#F5E6CF">SSE tool calls and disconnects</text>
+    <path d="M776 250 L 868 250" fill="none" stroke="#7E93A8" stroke-width="2.5" marker-end="url(#arrow)"/>
+    <text x="792" y="238" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#A9B4BF">forward</text>
+    <rect x="874" y="200" width="286" height="100" rx="12" fill="#17212C" stroke="#2C3A49"/>
+    <text x="894" y="236" font-size="20" font-weight="600" fill="#F5E6CF">Upstream API</text>
+    <text x="894" y="260" font-size="13.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#A9B4BF">one --upstream URL</text>
+    <text x="894" y="282" font-size="13.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#A9B4BF">JSON or SSE, bytes unchanged</text>
+    <path d="M776 366 L 868 366" fill="none" stroke="#FF7B72" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#stop)"/>
+    <text x="792" y="356" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#FF7B72">stop</text>
+    <rect x="874" y="322" width="286" height="88" rx="12" fill="#17212C" stroke="#FF7B72"/>
+    <text x="894" y="352" font-size="14.5" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#FF7B72">400 · x-should-retry: false</text>
+    <text x="894" y="376" font-size="13.5" fill="#F5E6CF">"over the per-request limit.</text>
+    <text x="894" y="396" font-size="13.5" fill="#F5E6CF">Raise --max-request-bytes"</text>
+    <rect x="60" y="444" width="252" height="62" rx="10" fill="#1F2B38"/>
+    <text x="78" y="472" font-size="22" font-weight="700" fill="#EE8A4E">+51 µs</text>
+    <text x="78" y="494" font-size="13.5" fill="#A9B4BF">p50 added · JSON</text>
+    <rect x="332" y="444" width="252" height="62" rx="10" fill="#1F2B38"/>
+    <text x="350" y="472" font-size="22" font-weight="700" fill="#EE8A4E">+82 µs</text>
+    <text x="350" y="494" font-size="13.5" fill="#A9B4BF">p50 added · SSE</text>
+    <rect x="604" y="444" width="252" height="62" rx="10" fill="#1F2B38"/>
+    <text x="622" y="472" font-size="22" font-weight="700" fill="#EE8A4E">15.3k / 7.4k</text>
+    <text x="622" y="494" font-size="13.5" fill="#A9B4BF">req/s JSON / SSE</text>
+    <rect x="876" y="444" width="252" height="62" rx="10" fill="#1F2B38"/>
+    <text x="894" y="472" font-size="22" font-weight="700" fill="#EE8A4E">3.6–5.8 MiB</text>
+    <text x="894" y="494" font-size="13.5" fill="#A9B4BF">resident memory</text>
+    <text x="1160" y="434" font-size="12" text-anchor="end" fill="#A9B4BF">measured: Apple M5, local mock upstream, release build</text>
+  </g>
+</svg>
