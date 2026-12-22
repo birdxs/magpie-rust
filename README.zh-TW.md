@@ -14,6 +14,8 @@
 
 [官網](https://wunianze666-netizen.github.io/kestrel/?lang=zh-TW) · [快速開始](#start) · [桌面 App](#桌面-app) · [故障排查](#help) · [閘道額外負擔](#performance) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases)
 
+[更新紀錄](CHANGELOG.md) · [貢獻指南](CONTRIBUTING.md) · [安全性政策](SECURITY.md)
+
 </div>
 
 <div align="center">
@@ -49,7 +51,7 @@ Linux x86_64 和 macOS arm64 可以安裝 [GitHub Release](https://github.com/wu
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh             # 最新版本
-curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh -s v0.1.1  # 指定版本
+curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh -s v0.2.0  # 指定版本
 ```
 
 如果提示 `~/.local/bin` 不在 `PATH` 中，按提示執行那行 `export PATH=...`。
@@ -72,7 +74,9 @@ Kestrel 桌面版（`app/`，Tauri 2）包裝同一個 `kestrel` 執行檔：一
   <img src="docs/screenshots/app-dashboard-zh-light.png" alt="Kestrel 桌面版儀表板：上游可連線、p50 和 p99 延遲、三個任務預算進度條（其中一個已用滿），以及請求列表，兩條被攔下的請求標紅並顯示原因。" width="900" />
 </picture>
 
-[Desktop workflow](.github/workflows/desktop.yml) 會建置 macOS arm64（`.dmg`）、Windows x64（`.msi` 和安裝 `.exe`）、Linux x64（`.AppImage` 和 `.deb`），作為 workflow artifacts 提供。目前還沒有釋出到 Release，也沒有簽名，macOS Gatekeeper 和 Windows SmartScreen 會給出警告。本地建置：
+[Kestrel Desktop v0.2.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.2.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+
+安裝檔未經簽署，macOS Gatekeeper 和 Windows SmartScreen 可能會顯示警告。本機建置：
 
 ```sh
 cargo build --release --locked

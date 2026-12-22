@@ -18,8 +18,8 @@ esac
 [ "$#" -le 1 ] || fail "expected at most one release tag"
 
 case "$(uname -s):$(uname -m)" in
-    Linux:x86_64) target=x86_64-unknown-linux-gnu ;;
-    Darwin:arm64) target=aarch64-apple-darwin ;;
+    Linux:x86_64) platform=linux-x86_64; target=x86_64-unknown-linux-gnu ;;
+    Darwin:arm64) platform=macos-arm64; target=aarch64-apple-darwin ;;
     *) fail "prebuilt installer supports Linux x86_64 and macOS arm64. See docs/support-matrix.md." ;;
 esac
 
@@ -46,7 +46,10 @@ esac
 printf '%s\n' "$tag" | LC_ALL=C grep -Exq 'v[0-9]+\.[0-9]+\.[0-9]+' ||
     fail "expected a stable release tag such as v0.1.0"
 
-archive=kestrel-$tag-$target.tar.gz
+case "$tag" in
+    v0.1.0|v0.1.1) archive=kestrel-$tag-$target.tar.gz ;;
+    *) archive=$platform.tar.gz ;;
+esac
 destination=${KESTREL_INSTALL_DIR:-"$HOME/.local/bin"}
 work_dir=$(mktemp -d)
 pending=

@@ -4,6 +4,7 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 
@@ -48,6 +49,14 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
+
+      - name: Remap build paths in Rust binaries
+        shell: python {0}
+        run: |
+          import os
+          from pathlib import Path
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              print(f"RUSTFLAGS=--remap-path-prefix={Path.home()}=/build --remap-path-prefix={Path.cwd()}=/src", file=env)
 
       - name: Build the kestrel sidecar
         shell: bash

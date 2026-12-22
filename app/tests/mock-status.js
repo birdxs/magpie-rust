@@ -3,7 +3,7 @@
 const now = Date.UTC(2026, 11, 22, 9, 30, 0);
 
 export const mockStatus = {
-  version: "0.1.1",
+  version: "0.2.0",
   uptime_s: 1384,
   config: {
     listen: "127.0.0.1:8787",
