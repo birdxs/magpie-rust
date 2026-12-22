@@ -222,6 +222,7 @@ pub async fn handler(
         "pid":std::process::id(),
         "upstreams":upstreams,
         "current_upstream":history.current,
+        "gate": state.gate.as_ref().map(|rx|rx.borrow().mode),
         "failover_count":history.count,
         "failovers":history.events,
         "version": env!("CARGO_PKG_VERSION"),

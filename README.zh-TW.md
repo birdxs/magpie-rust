@@ -4,7 +4,7 @@
 
 # Kestrel
 
-[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Messages → Chat 轉換、系統匣控制和唯讀區域網路手機端。離線僅保留介面。
+[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Messages → Chat 轉換、系統匣控制和支援選用控制的區域網路手機端。離線僅保留介面。
 
 ### 懸停 · 分流 · 護航。
 

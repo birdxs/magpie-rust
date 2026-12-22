@@ -4,7 +4,7 @@
 
 # Kestrel
 
-[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Messages → Chat 변환, 트레이 제어, LAN 읽기 전용 모바일 화면. 오프라인에서는 화면만 유지됩니다.
+[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Messages → Chat 변환, 트레이 제어, LAN 선택적 제어가 가능한 모바일 화면. 오프라인에서는 화면만 유지됩니다.
 
 ### 살피고, 나누고, 지킨다.
 

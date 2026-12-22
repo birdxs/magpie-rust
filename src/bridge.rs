@@ -159,6 +159,7 @@ pub async fn json_body(mut r: reqwest::Response) -> Option<Bytes> {
     )
 }
 
+#[derive(Default)]
 struct Tool {
     id: String,
     name: String,
@@ -268,43 +269,42 @@ impl Events {
                     return None;
                 }
                 let f = &call["function"];
-                if !self.tools.contains_key(&index) {
-                    let id = call["id"].as_str()?;
-                    let name = f["name"].as_str()?;
-                    if id.is_empty() || name.is_empty() || self.tools.values().any(|t| t.id == id) {
+                if self.tools.is_empty() && self.text {
+                    emit(&mut out, json!({"type":"content_block_stop","index":0}));
+                }
+                let tool = self.tools.entry(index).or_default();
+                // Some providers split both metadata fields across independent
+                // deltas. A nonempty argument fragment closes that tool's header.
+                for (value, dest) in [(&call["id"], &mut tool.id), (&f["name"], &mut tool.name)] {
+                    if value.is_null() {
+                        continue;
+                    }
+                    let part = value.as_str()?;
+                    if !part.is_empty() && !tool.args.is_empty() {
                         return None;
                     }
-                    self.tool_bytes += id.len() + name.len();
+                    self.tool_bytes += part.len();
                     if self.tool_bytes > 1048576 {
                         return None;
                     }
-                    let tool = Tool {
-                        id: id.into(),
-                        name: name.into(),
-                        args: String::new(),
-                        boundaries: vec![],
-                    };
-                    if self.tools.is_empty() && self.text {
-                        emit(&mut out, json!({"type":"content_block_stop","index":0}));
-                    }
-                    if index == 0 {
-                        tool.start(&mut out, usize::from(self.text));
-                    }
-                    self.tools.insert(index, tool);
-                } else if !call["id"].is_null() || !f["name"].is_null() {
-                    return None;
+                    dest.push_str(part);
                 }
                 if !f["arguments"].is_null() {
                     let part = f["arguments"].as_str()?;
                     if part.is_empty() {
                         continue;
                     }
+                    if tool.id.is_empty() || tool.name.is_empty() {
+                        return None;
+                    }
+                    if index == 0 && tool.args.is_empty() {
+                        tool.start(&mut out, usize::from(self.text));
+                    }
                     self.tool_bytes += part.len();
                     self.fragments += 1;
                     if self.tool_bytes > 1048576 || self.fragments > 16384 {
                         return None;
                     }
-                    let tool = self.tools.get_mut(&index)?;
                     tool.args.push_str(part);
                     if index == 0 {
                         Tool::delta(&mut out, usize::from(self.text), part);
@@ -323,8 +323,12 @@ impl Events {
             if !tools {
                 emit(&mut out, json!({"type":"content_block_stop","index":0}));
             }
+            let mut ids = std::collections::HashSet::new();
             for i in 0..self.tools.len() {
                 let tool = self.tools.get(&i)?;
+                if !ids.insert(&tool.id) {
+                    return None;
+                }
                 arguments(&tool.args)?;
                 let index = i + usize::from(self.text);
                 if i != 0 {
@@ -411,5 +415,38 @@ mod tests {
             {"index":1,"id":"b","function":{"name":"get","arguments":"{"}}
         ]},"finish_reason":"tool_calls"}]});
         assert!(e.push(format!("data: {data}").as_bytes()).is_none());
+    }
+
+    #[test]
+    fn interleaved_metadata_and_argument_visibility() {
+        let mut e = Events::default();
+        let mut push = |call: V| {
+            let v = json!({"id":"m","model":"m","choices":[{"delta":{"tool_calls":[call]}}]});
+            e.push(format!("data: {v}").as_bytes()).unwrap()
+        };
+        assert!(
+            !push(json!({"index":1,"id":"call_","function":{"name":"we"}}))
+                .contains("content_block_start")
+        );
+        assert!(push(json!({"index":0,"id":"call_","function":{"name":"ti"}})).is_empty());
+        assert!(
+            push(json!({"index":1,"id":"B","function":{"name":"ather","arguments":"{"}}))
+                .is_empty()
+        );
+        let first = push(json!({"index":0,"id":"A","function":{"name":"me","arguments":"{"}}));
+        assert!(
+            first.contains("call_A")
+                && first.contains("time")
+                && first.contains("input_json_delta")
+        );
+        assert!(push(json!({"index":1,"function":{"arguments":"}"}})).is_empty());
+        assert!(push(json!({"index":0,"function":{"arguments":"}"}})).contains("input_json_delta"));
+        let tail = e
+            .push(br#"data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}"#)
+            .unwrap();
+        assert!(tail.contains("call_B") && tail.contains("weather"));
+        assert_eq!(tail.matches("input_json_delta").count(), 2);
+        assert!(!tail.contains("message_stop"));
+        assert!(e.push(b"data: [DONE]").unwrap().contains("message_stop"));
     }
 }

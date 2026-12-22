@@ -4,7 +4,7 @@
 
 # Kestrel
 
-[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Messages → Chat 変換、トレイ操作、LAN 内の読み取り専用モバイル画面。オフラインでは画面のみ利用可能です。
+[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Messages → Chat 変換、トレイ操作、LAN 内の操作も可能なモバイル画面。オフラインでは画面のみ利用可能です。
 
 ### 見守る。振り分ける。守り抜く。
 

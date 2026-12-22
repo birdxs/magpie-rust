@@ -29,15 +29,22 @@ class Security(unittest.TestCase):
         response = connection.return_value.getresponse.return_value
         response.status = 200
         response.read.return_value = b'{"current_upstream":"https://mock.local/private","tasks":["secret"],"uptime_s":2,"failover_count":1}'
-        self.assertEqual(c.json.loads(c.snapshot(8787)), {"host": "mock.local", "uptime": 2, "failovers": 1})
+        self.assertEqual(c.json.loads(c.snapshot(8787)), {"host": "mock.local", "uptime": 2, "failovers": 1, "controls": False, "mode":"active", "requests":0, "errors":0})
 
 
 if __name__ == "__main__":
     # Chrome treats loopback as a secure context. Production requires TLS.
     with c.ThreadingHTTPServer(("127.0.0.1", 0), c.Handler) as server:
+        import tempfile
+        tmp = tempfile.TemporaryDirectory()
+        server.directory = c.Path(tmp.name)
+        gate = server.directory / "kestrel.gate"
+        gate.write_text("active 0")
+        server.actions = c.threading.Lock()
         server.gateway = 0
         server.origin = f"http://127.0.0.1:{server.server_port}"
         server.pair = c.Pairing()
-        c.snapshot = lambda _: b'{"host":"mock.local","uptime":72,"failovers":1}'
+        c.snapshot = lambda *_: c.json.dumps({"host":"mock.local","uptime":72,"failovers":1,
+                    "requests":20,"errors":1,"controls":True,"mode":gate.read_text().split()[0]}).encode()
         print(server.origin + "/#" + server.pair.token, flush=True)
         server.serve_forever()

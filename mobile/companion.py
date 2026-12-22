@@ -1,8 +1,10 @@
-"""Read-only HTTPS companion. Run locally alongside the loopback gateway."""
+"""Paired HTTPS companion. Run locally alongside the loopback gateway."""
 import argparse
 import http.client
 import ipaddress
 import json
+import os
+import tempfile
 import secrets
 import ssl
 import threading
@@ -12,7 +14,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 WEB = Path(__file__).with_name("web")
-TYPES = {"index.html": "text/html", "app.js": "text/javascript", "sw.js": "text/javascript",
+TYPES = {"stats.wasm": "application/wasm", "index.html": "text/html", "app.js": "text/javascript", "sw.js": "text/javascript",
          "manifest.webmanifest": "application/manifest+json", "app.css": "text/css",
          "logo-mark-192.png": "image/png", "logo-mark-512.png": "image/png"}
 
@@ -51,7 +53,19 @@ class Pairing:
             return False
 
 
-def snapshot(port):
+def change_gate(directory, action):
+    path = directory / "kestrel.gate"
+    mode = {"/pause": "paused", "/resume": "active", "/trip": "open"}[action]
+    epoch = int(path.read_text().split()[1])
+    if action == "/trip":
+        epoch += 1
+    with tempfile.NamedTemporaryFile(dir=directory, delete=False, mode="w") as f:
+        f.write(f"{mode} {epoch}\n")
+    os.replace(f.name, path)
+    return mode
+
+
+def snapshot(port, directory=None):
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
     try:
         conn.request("GET", "/kestrel/status")
@@ -60,7 +74,12 @@ def snapshot(port):
             raise ValueError()
         status = json.loads(response.read(2097152))
         url = status["current_upstream"]
-        return json.dumps({"host": urlsplit(url).hostname if url else None,
+        rows = status.get("recent_requests", [])
+        return json.dumps({"mode": status.get("gate") or "active",
+                           "controls": bool(directory and status.get("gate")),
+                           "requests": len(rows),
+                           "errors": sum(int(row["status"]) >= 400 for row in rows),
+                           "host": urlsplit(url).hostname if url else None,
                            "uptime": int(status["uptime_s"]),
                            "failovers": int(status["failover_count"])}).encode()
     finally:
@@ -79,7 +98,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; frame-ancestors 'none'; base-uri 'none'")
         self.send_header("X-Content-Type-Options", "nosniff")
         if session:
             self.send_header("Set-Cookie", f"__Host-kestrel={session}; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=Strict")
@@ -93,8 +112,22 @@ class Handler(BaseHTTPRequestHandler):
             session = self.server.pair.exchange(self.rfile.read(43))
             if session:
                 return self.reply(204, session=session)
-        if self.path == "/revoke" and self.server.pair.valid(self.headers.get("Cookie", ""), True):
-            return self.reply(204)
+        with self.server.actions:
+            if not self.server.pair.valid(self.headers.get("Cookie", ""), self.path == "/revoke"):
+                return self.reply(403)
+            if self.path == "/revoke":
+                return self.reply(204)
+            directory = self.server.directory
+            if directory and self.path in ("/pause", "/resume", "/trip"):
+                try:
+                    mode = change_gate(directory, self.path)
+                    for _ in range(12):
+                        time.sleep(0.05)
+                        if json.loads(snapshot(self.server.gateway, directory))["mode"] == mode:
+                            return self.reply(204)
+                except (OSError, ValueError, IndexError, KeyError, TypeError, http.client.HTTPException):
+                    pass
+                return self.reply(503)
         self.reply(403)
 
     def do_GET(self):
@@ -104,7 +137,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/status" or not self.server.pair.valid(self.headers.get("Cookie", "")):
             return self.reply(403)
         try:
-            data = snapshot(self.server.gateway)
+            data = snapshot(self.server.gateway, self.server.directory)
         except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError):
             return self.reply(503)
         self.reply(200, data)
@@ -116,6 +149,7 @@ if __name__ == "__main__":
     parser.add_argument("--bind", type=local, default="127.0.0.1")
     parser.add_argument("--port", type=int, default=9443)
     parser.add_argument("--gateway", type=int, default=8787)
+    parser.add_argument("--control-dir", type=Path)
     parser.add_argument("--cert", required=True)
     parser.add_argument("--key", required=True)
     args = parser.parse_args()
@@ -124,6 +158,10 @@ if __name__ == "__main__":
     with ThreadingHTTPServer((args.bind, args.port), Handler) as server:
         server.socket = ctx.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
         server.socket.settimeout(5)
+        server.directory = args.control_dir
+        if server.directory and not (server.directory / "kestrel.gate").is_file():
+            parser.error("initialize kestrel.gate in the private control directory first")
+        server.actions = threading.Lock()
         server.gateway = args.gateway
         server.origin = f"https://{args.bind}:{server.server_port}"
         server.pair = Pairing()

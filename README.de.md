@@ -4,7 +4,7 @@
 
 # Kestrel
 
-[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Messages → Chat, Tray-Steuerung und mobile LAN-Ansicht mit Lesezugriff. Offline bleibt nur die Oberfläche verfügbar.
+[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Messages → Chat, Tray-Steuerung und mobile LAN-Ansicht mit optionaler Steuerung. Offline bleibt nur die Oberfläche verfügbar.
 
 ### Wachen. Leiten. Schützen.
 

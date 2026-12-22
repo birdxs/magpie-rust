@@ -4,7 +4,7 @@
 
 # Kestrel
 
-[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Conversion Messages → Chat, zone de notification et vue mobile en lecture seule sur le réseau local. Seule l’interface reste disponible hors ligne.
+[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Conversion Messages → Chat, zone de notification et vue mobile avec commandes optionnelles sur le réseau local. Seule l’interface reste disponible hors ligne.
 
 ### Veiller. Aiguiller. Protéger.
 

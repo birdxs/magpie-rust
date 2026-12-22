@@ -153,6 +153,10 @@ async fn mock(request: Request) -> Response {
         "/prefix/usage-json" => {
             ([(header::CONTENT_TYPE, "application/json")], USAGE_JSON).into_response()
         }
+        "/prefix/live" => sse(Body::from_stream(async_stream::stream! {
+            yield Ok::<_,std::io::Error>(Bytes::from_static(b"data: {}\n\n"));
+            std::future::pending::<()>().await;
+        })),
         "/prefix/usage-sse" => sse(Body::from(USAGE_SSE)),
         "/prefix/sse" => {
             let chunks = SSE_FIRST
@@ -1339,4 +1343,32 @@ async fn bridge_maps_tools_usage_stream_and_errors() {
         }
     }
     task.abort();
+}
+
+#[tokio::test]
+async fn private_gate_pauses_trips_and_recovers() {
+    let dir = tempfile::tempdir().unwrap();
+    let gate = dir.path().join("kestrel.gate");
+    let gateway = Gateway::start(&["--control-dir", dir.path().to_str().unwrap()]).await;
+    let http = client();
+    let request = || http.get(gateway.url("/usage-json")).send();
+    assert_eq!(request().await.unwrap().status(), 503);
+    for (mode, epoch, code) in [("active", 0, 200), ("paused", 0, 503), ("active", 0, 200)] {
+        std::fs::write(&gate, format!("{mode} {epoch}")).unwrap();
+        sleep(Duration::from_millis(250)).await;
+        assert_eq!(request().await.unwrap().status(), code);
+    }
+    let mut stream = http.get(gateway.url("/live")).send().await.unwrap();
+    assert!(stream.chunk().await.unwrap().is_some());
+    std::fs::write(&gate, "open 1").unwrap();
+    assert!(
+        timeout(Duration::from_secs(4), stream.chunk())
+            .await
+            .unwrap()
+            .is_err()
+    );
+    assert_eq!(request().await.unwrap().status(), 503);
+    std::fs::write(&gate, "active 1").unwrap();
+    sleep(Duration::from_millis(250)).await;
+    assert_eq!(request().await.unwrap().status(), 200);
 }

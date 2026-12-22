@@ -4,7 +4,7 @@
 
 # Kestrel
 
-[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Conversión Messages → Chat, bandeja y panel móvil de solo lectura en LAN. Solo la interfaz funciona sin conexión.
+[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Conversión Messages → Chat, bandeja y panel móvil con controles opcionales en LAN. Solo la interfaz funciona sin conexión.
 
 ### Vigila. Enruta. Protege.
 

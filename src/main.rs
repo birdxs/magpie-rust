@@ -1,6 +1,7 @@
 mod background;
 mod bridge;
 mod clients;
+mod gate;
 mod paths;
 mod routes;
 mod setup;
@@ -121,6 +122,9 @@ struct Config {
     /// Identical requests allowed inside the duplicate window.
     #[arg(long, env = "KESTREL_MAX_IDENTICAL_REQUESTS", default_value_t = 3, value_parser = clap::value_parser!(u32).range(1..))]
     max_identical_requests: u32,
+    /// Private directory shared with the optional companion. Missing gate file blocks requests.
+    #[arg(long)]
+    control_dir: Option<std::path::PathBuf>,
     /// Allow keyed writes to fail over only when every target shares deduplication.
     #[arg(long, env = "KESTREL_SHARED_IDEMPOTENCY")]
     shared_idempotency: bool,
@@ -156,6 +160,7 @@ fn upstream_url(input: &str) -> Result<Url, String> {
 }
 
 struct Gateway {
+    gate: Option<tokio::sync::watch::Receiver<gate::Gate>>,
     config: Config,
     listen: SocketAddr,
     started: Instant,
@@ -322,6 +327,7 @@ async fn serve(
         .build()?;
     let address = listener.local_addr()?;
     let state = Arc::new(Gateway {
+        gate: config.control_dir.as_deref().map(gate::watch),
         health: config
             .targets(None)
             .iter()
@@ -498,7 +504,7 @@ async fn logged_proxy(State(state): State<Arc<Gateway>>, request: Request) -> Re
         .ok()
         .flatten()
         .map(|(_, id)| id);
-    let response = proxy(State(Arc::clone(&state)), request).await;
+    let response = gate::forward(Arc::clone(&state), request).await;
     let reason = response
         .extensions()
         .get::<status::Rejected>()
