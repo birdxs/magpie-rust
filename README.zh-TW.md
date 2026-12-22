@@ -10,9 +10,9 @@
 
 **+51 µs** JSON p50 · **&lt;6 MiB RAM** (閒置) · **3.84 MiB** macOS arm64
 
-[![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![CI](https://img.shields.io/github/actions/workflow/status/wunianze666-netizen/kestrel/ci.yml?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Binary](https://img.shields.io/badge/CLI-3.84_MiB-ca7439?style=for-the-badge)](docs/releases/v0.4.0.md) [![RAM](https://img.shields.io/badge/idle_RAM-3.80_MiB-287967?style=for-the-badge)](docs/releases/v0.4.0.md) [![Latency](https://img.shields.io/badge/p50-%2B51_µs-315c85?style=for-the-badge)](docs/releases/v0.4.0.md) [![License](https://img.shields.io/badge/license-MIT-596376?style=for-the-badge)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![CI](https://img.shields.io/github/actions/workflow/status/wunianze666-netizen/kestrel/ci.yml?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Binary](https://img.shields.io/badge/CLI-3.84_MiB-ca7439?style=for-the-badge)](docs/releases/v0.4.1.md) [![RAM](https://img.shields.io/badge/idle_RAM-3.80_MiB-287967?style=for-the-badge)](docs/releases/v0.4.1.md) [![Latency](https://img.shields.io/badge/p50-%2B51_µs-315c85?style=for-the-badge)](docs/releases/v0.4.1.md) [![License](https://img.shields.io/badge/license-MIT-596376?style=for-the-badge)](LICENSE)
 
-<h4><a href="https://wunianze666-netizen.github.io/kestrel/?lang=zh-TW">🌐 官網</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.0/kestrel-desktop-macos-arm64.dmg">🍎 下載 Mac (.dmg)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.0/kestrel-desktop-windows-x64.msi">🪟 下載 Windows (.msi)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.0/kestrel-desktop-linux-x64.AppImage">🐧 下載 Linux</a> · <a href="https://github.com/wunianze666-netizen/kestrel/discussions">💬 討論</a></h4>
+<h4><a href="https://wunianze666-netizen.github.io/kestrel/?lang=zh-TW">🌐 官網</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.1/kestrel-desktop-macos-arm64.dmg">🍎 下載 Mac (.dmg)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.1/kestrel-desktop-windows-x64.msi">🪟 下載 Windows (.msi)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.1/kestrel-desktop-linux-x64.AppImage">🐧 下載 Linux</a> · <a href="https://github.com/wunianze666-netizen/kestrel/discussions">💬 討論</a></h4>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
@@ -59,7 +59,7 @@ kestrel disconnect codex
 kestrel down
 ```
 
-[macOS arm64 · v0.4.0](docs/releases/v0.4.0.md) · 冷啟動 **2.08 ms** p50 · RSS **3.80 MiB** (閒置) → **8.73 MiB** (壓測後)
+[macOS arm64 · v0.4.1](docs/releases/v0.4.1.md) · 冷啟動 **2.08 ms** p50 · RSS **3.80 MiB** (閒置) → **8.73 MiB** (壓測後)
 
 [官網](https://wunianze666-netizen.github.io/kestrel/?lang=zh-TW) · [快速開始](#start) · [桌面 App](#桌面-app) · [故障排查](#help) · [閘道額外負擔](#performance) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases)
 
@@ -118,7 +118,7 @@ Linux x86_64 和 macOS arm64 可以安裝 [GitHub Release](https://github.com/wu
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh             # 最新版本
-curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh -s v0.4.0  # 指定版本
+curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh -s v0.4.1  # 指定版本
 ```
 
 如果提示 `~/.local/bin` 不在 `PATH` 中，按提示執行那行 `export PATH=...`。
@@ -141,7 +141,7 @@ Kestrel 桌面版（`app/`，Tauri 2）包裝同一個 `kestrel` 執行檔：一
   <img src="docs/screenshots/app-dashboard-zh-light.png" alt="Kestrel 桌面版儀表板：上游可連線、p50 和 p99 延遲、三個任務預算進度條（其中一個已用滿），以及請求列表，兩條被攔下的請求標紅並顯示原因。" width="900" />
 </picture>
 
-[Kestrel Desktop v0.4.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.4.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+[Kestrel Desktop v0.4.1](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.4.1) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
 
 安裝檔未經簽署，macOS Gatekeeper 和 Windows SmartScreen 可能會顯示警告。本機建置：
 

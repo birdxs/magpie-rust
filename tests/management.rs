@@ -1,14 +1,36 @@
-use std::{fs, net::TcpListener, process::Command};
-fn run(home: &tempfile::TempDir, args: &[&str], ok: bool) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_kestrel"))
-        .arg("--home")
-        .arg(home.path())
-        .args(args)
-        .output()
+use std::{fs, net::TcpListener, process::Command, sync::mpsc, time::Duration};
+
+fn invoke(home: &tempfile::TempDir, args: &[&str], capture: bool, ok: bool) -> String {
+    // Exercise std::process::Command::output itself. Its pipe reads must reach
+    // EOF while serve is still running, not just when the launcher exits.
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_kestrel"));
+    cmd.arg("--home").arg(home.path()).args(args);
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let result = if capture {
+            cmd.output().map(|o| (o.status, o.stdout, o.stderr))
+        } else {
+            cmd.status().map(|status| (status, Vec::new(), Vec::new()))
+        };
+        let _ = tx.send(result);
+    });
+    let (status, stdout, stderr) = rx
+        .recv_timeout(Duration::from_secs(10))
+        .unwrap_or_else(|e| panic!("{args:?} (capture={capture}) waiting for exit and EOF: {e}"))
         .unwrap();
-    assert_eq!(output.status.success(), ok, "{output:?}");
-    String::from_utf8(output.stdout).unwrap()
+    assert_eq!(
+        status.success(),
+        ok,
+        "{args:?}: {}",
+        String::from_utf8_lossy(&stderr)
+    );
+    String::from_utf8(stdout).unwrap()
 }
+
+fn run(home: &tempfile::TempDir, args: &[&str], ok: bool) -> String {
+    invoke(home, args, true, ok)
+}
+
 #[test]
 fn custom_profile_roundtrip() {
     let home = tempfile::tempdir().unwrap();
@@ -59,8 +81,18 @@ fn managed_lifecycle() {
     let data = status();
     assert_eq!(data["running"], true);
     assert_eq!(data["listen"], addr);
-    assert!(data["pid"].is_number());
+    let pid_file = home.path().join(".config/kestrel/kestrel.pid");
+    assert_eq!(
+        fs::read_to_string(&pid_file).unwrap(),
+        data["pid"].as_u64().unwrap().to_string()
+    );
     run(&home, &["down"], true);
     assert_eq!(status()["running"], false);
-    assert!(!home.path().join(".config/kestrel/kestrel.pid").exists());
+    assert!(!pid_file.exists());
+    assert!(run(&home, &["down"], true).contains("No managed"));
+    // A quick restart must be able to acquire the lifetime lock and port.
+    for command in ["up", "status", "down"] {
+        invoke(&home, &[command], false, true);
+    }
+    assert!(!pid_file.exists());
 }

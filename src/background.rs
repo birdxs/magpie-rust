@@ -40,6 +40,34 @@ pub async fn shutdown() {
     }
 }
 
+// Redirecting the child's standard streams does not exclude other inheritable
+// handles from CreateProcess. A spare writer keeps Command::output waiting
+// for EOF until the gateway exits. This short-lived CLI never needs to pass
+// its original pipes to a child, and console handles need no modification.
+#[cfg(windows)]
+fn isolate_pipes() -> io::Result<()> {
+    use windows_sys::Win32::{
+        Foundation::{HANDLE_FLAG_INHERIT, INVALID_HANDLE_VALUE, SetHandleInformation},
+        Storage::FileSystem::{FILE_TYPE_PIPE, GetFileType},
+        System::Console::{GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE},
+    };
+    for stream in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+        // SAFETY: the CLI owns its standard handles throughout spawn. We only
+        // clear the inheritance bit, without closing or replacing the handles.
+        unsafe {
+            let handle = GetStdHandle(stream);
+            if !handle.is_null()
+                && handle != INVALID_HANDLE_VALUE
+                && GetFileType(handle) == FILE_TYPE_PIPE
+                && SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0) == 0
+            {
+                return Err(io::Error::last_os_error());
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn run(cmd: Command, home: Option<PathBuf>) -> Result<(), Box<dyn std::error::Error>> {
     let path = setup::config_path()
         .ok_or("missing config path")?
@@ -145,7 +173,8 @@ pub fn run(cmd: Command, home: Option<PathBuf>) -> Result<(), Box<dyn std::error
             #[cfg(windows)]
             {
                 use std::os::windows::process::CommandExt;
-                child.creation_flags(0x08000000);
+                isolate_pipes()?;
+                child.creation_flags(0x08000000); // CREATE_NO_WINDOW
             }
             let mut child = child
                 .arg("serve")
@@ -160,7 +189,8 @@ pub fn run(cmd: Command, home: Option<PathBuf>) -> Result<(), Box<dyn std::error
                 let _ = child.wait();
                 return Err(e.into());
             }
-            for _ in 0..100 {
+            let deadline = std::time::Instant::now() + Duration::from_secs(5);
+            while std::time::Instant::now() < deadline {
                 if child.try_wait()?.is_some() {
                     break;
                 }

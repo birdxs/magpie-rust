@@ -5,6 +5,16 @@ All notable changes to Kestrel are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-22
+
+### Fixed
+
+- On Windows, keep the launcher's inherited standard pipes out of the
+  background gateway so captured commands can reach EOF immediately.
+- Bound startup retries by elapsed time. Test captured and inherited streams,
+  PID cleanup and immediate restart with per-command deadlines.
+- Run the Rust suite on Windows Server 2022 on pushes and pull requests.
+
 ## [0.4.0] - 2026-12-22
 
 ### Added
@@ -102,7 +112,8 @@ All notable changes to Kestrel are recorded here. The format follows
 - CLI archives for three platforms, checksums, shell installer, Docker
   Compose, deployment documentation and a static website.
 
-[Unreleased]: https://github.com/wunianze666-netizen/kestrel/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/wunianze666-netizen/kestrel/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/wunianze666-netizen/kestrel/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/wunianze666-netizen/kestrel/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/wunianze666-netizen/kestrel/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/wunianze666-netizen/kestrel/compare/v0.1.1...v0.2.0
