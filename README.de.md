@@ -1,0 +1,276 @@
+<div align="center">
+
+<img src="assets/logo-mark.svg" alt="Kestrel" width="88" />
+
+# Kestrel
+
+### Ein lokales Gateway prüft jede KI-Anfrage, bevor sie das Modell erreicht.
+
+**Eine einzelne Rust-Binärdatei verbindet Claude Code, Codex und OpenCode mit einer OpenAI- oder Anthropic-kompatiblen API. Kestrel setzt Budgets pro Aufgabe durch, blockiert doppelte Anfragen und erkennt Fehler in SSE-Streams.**
+
+[![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?sort=semver&color=C4521F)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![License](https://img.shields.io/github/license/wunianze666-netizen/kestrel?color=7E93A8)](LICENSE) [![Rust](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fwunianze666-netizen%2Fkestrel%2Fmain%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&prefix=%E2%89%A5%20&label=rust&logo=rust&color=1C2733)](Cargo.toml)
+
+[English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · **Deutsch** · [Français](README.fr.md)
+
+[Website](https://wunianze666-netizen.github.io/kestrel/?lang=de) · [Schnellstart](#start) · [Kestrel Desktop](#desktop) · [Fehlerbehebung](#help) · [Messwerte](#performance) · [Versionen](https://github.com/wunianze666-netizen/kestrel/releases)
+
+</div>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg" />
+  <img src="assets/hero.svg" alt="Eine einzelne Rust-Binärdatei verbindet Claude Code, Codex und OpenCode mit einer OpenAI- oder Anthropic-kompatiblen API. Kestrel setzt Budgets pro Aufgabe durch, blockiert doppelte Anfragen und erkennt Fehler in SSE-Streams. JSON +51 µs p50 · SSE +82 µs p50 · 15.3k / 7.4k req/s · 3.6–5.8 MiB RSS" width="1200" />
+</picture>
+</div>
+
+- **Budgets** — Begrenzt die Größe des Anfragekörpers sowie Gesamtbytes und Anfragen pro X-Kestrel-Task-Id. HTTP 400 nennt in error.message die anzupassende Option und liefert reason, estimate und limit.
+- **Duplikaterkennung** — Stimmen Methode, Pfad, Abfrage, Zugangsdaten, Aufgabe und Inhalt überein, blockiert Kestrel weitere Anfragen über dem Limit im Zeitfenster vor der Weiterleitung (duplicate_request).
+- **JSON / SSE** — Die Bytereihenfolge bleibt bei JSON und SSE erhalten. Ein Abschluss mit tool_calls ohne Tool-Deltas oder ein Verbindungsabbruch beendet den Stream mit einem Fehler. Laufende Streams werden nie erneut gestartet.
+
+> Budgets zählen Anfragen und Bytes des Anfragekörpers. Ausgabebytes und gemeldete Tokens dienen nur der Statistik. Schätzwerte geben weder Kosten noch Einsparungen an. Maximal 4096 Aufgaben und 4096 aktive Hashwerte im Speicher, beim Neustart gelöscht. Keine Verteilung auf mehrere Ziele, kein Lastenausgleich und keine integrierte Authentifizierung. Kestrel startet keine Modelle und ersetzt Magpie nur teilweise.
+
+<div align="center">
+<img src="assets/demo.svg" alt="kestrel init → kestrel serve → HTTP 200 / HTTP 400 → /healthz" width="900" />
+<br /><sub>Mit lokalem Testserver aufgezeichnet · <a href="scripts/brand/demo.py"><code>scripts/brand/demo.py</code></a></sub>
+</div>
+
+<a id="start"></a>
+
+## Schnellstart
+
+### 1. Installation
+
+Linux x86_64 · macOS arm64 — Das Skript prüft die neueste Version anhand von .sha256 und installiert sie in ~/.local/bin.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh
+kestrel --version
+```
+
+Füge bei Bedarf `~/.local/bin` mit der angezeigten Zeile `export PATH=...` hinzu. Für eine feste Version nutze `... | sh -s v0.1.1`
+
+Windows x86_64 — Lade ZIP und .sha256 herunter und prüfe die Datei mit Get-FileHash. [Bereitstellung](docs/deployment.md#install-a-github-release)
+
+Mit stabilem Rust und Cargo aus dem Quellcode bauen — `cargo install --locked --git https://github.com/wunianze666-netizen/kestrel`
+
+### 2. Einrichten und starten
+
+```sh
+kestrel init --upstream https://api.anthropic.com   # or https://api.openai.com, or http://127.0.0.1:8080
+kestrel serve
+```
+
+`kestrel init` schreibt `~/.config/kestrel/kestrel.env`, das Codex-Profil und die OpenCode-Konfiguration ins gleiche Verzeichnis und zeigt die nächsten Schritte. Lass `/v1` an der Basis-URL weg, da Clients bereits `/v1/...` senden. `kestrel serve` schreibt pro Anfrage eine JSON-Zeile auf stderr.
+
+`http://127.0.0.1:8787` · `curl http://127.0.0.1:8787/healthz` — GET /healthz meldet 200 ok, wenn das Gateway läuft. Zielserver und Zugangsdaten werden nicht geprüft.
+
+Standardmäßig ist nur lokaler Zugriff möglich. Starte für Claude Code (Anthropic) und Codex / OpenCode (OpenAI) bei unterschiedlichen Anbietern eine zweite Instanz. Unterstützt das Ziel beide APIs, genügt eine.
+
+`kestrel serve --listen 127.0.0.1:8788 --upstream https://api.openai.com`
+
+### 3. Clients verbinden
+
+Die Schlüssel bleiben beim Client. Kestrel liest keine Schlüsseldateien und reicht Authorization und x-api-key unverändert nur an --upstream weiter. Keine Telemetrie.
+
+**Claude Code** (Anthropic Messages API, `x-api-key`)
+
+```sh
+export ANTHROPIC_BASE_URL=http://127.0.0.1:8787
+export ANTHROPIC_API_KEY=sk-ant-...        # sent as x-api-key
+claude
+```
+
+**Codex** (OpenAI Responses API, `Authorization: Bearer`)
+
+Kopiere das erzeugte Profil in das Konfigurationsverzeichnis von Codex.
+
+```sh
+cp ~/.config/kestrel/codex.config.toml "${CODEX_HOME:-$HOME/.codex}/kestrel.config.toml"
+export OPENAI_API_KEY=sk-...
+codex --profile kestrel
+```
+
+`codex.config.toml`
+
+```toml
+model = "gpt-5.5"
+model_provider = "kestrel"
+
+[model_providers.kestrel]
+name = "Kestrel"
+base_url = "http://127.0.0.1:8787/v1"
+env_key = "OPENAI_API_KEY"
+wire_api = "responses"
+```
+
+**OpenCode** (OpenAI Chat Completions, `Authorization: Bearer`)
+
+```sh
+export OPENAI_API_KEY=sk-...
+OPENCODE_CONFIG=~/.config/kestrel/opencode.json opencode
+```
+
+Alternativ kannst du `provider.kestrel` in die `opencode.json` des Projekts übernehmen.
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "kestrel": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Kestrel",
+      "options": { "baseURL": "http://127.0.0.1:8787/v1", "apiKey": "{env:OPENAI_API_KEY}" },
+      "models": { "gpt-5.5": { "name": "gpt-5.5" } }
+    }
+  },
+  "model": "kestrel/gpt-5.5"
+}
+```
+
+Wähle mit `kestrel init --model <name>` ein am Ziel verfügbares Modell für Codex und OpenCode. Für jede Version wurde ein Streaming-Durchlauf mit Werkzeugaufruf gegen einen lokalen Testserver geprüft.
+
+2026-12-22 · Claude Code 2.1.332 · codex-cli 0.179.0 · opencode 1.19.6 · [`tests/clients.rs`](tests/clients.rs)
+
+### Aufgabenbudgets
+
+`X-Kestrel-Task-Id` · 1–64 · `A-Za-z0-9._-` — ID und Zugangsdaten trennen Aufgaben voneinander. Auch ohne ID gelten Größenlimit und Duplikaterkennung. Sende den Header nur einmal.
+
+| CLI | X-Kestrel-Task-Id |
+| --- | --- |
+| Claude Code | `export ANTHROPIC_CUSTOM_HEADERS='X-Kestrel-Task-Id: refactor-42'` |
+| Codex | `[model_providers.kestrel]`: `http_headers = { "X-Kestrel-Task-Id" = "refactor-42" }` |
+| OpenCode | `provider.kestrel.options`: `"headers": { "X-Kestrel-Task-Id": "refactor-42" }` |
+
+### Docker
+
+Compose bindet nur an die Loopback-Adresse des Hosts (127.0.0.1:8787). Wähle ein vom Container erreichbares Ziel. Richte vor externem Zugriff Authentifizierung und TLS ein.
+
+```sh
+git clone https://github.com/wunianze666-netizen/kestrel.git && cd kestrel
+KESTREL_UPSTREAM=https://api.anthropic.com docker compose up --build
+curl --fail http://127.0.0.1:8787/healthz
+```
+
+[Bereitstellung](docs/deployment.md) · [Unterstützte Plattformen](docs/support-matrix.md) · [Architektur](docs/architecture.md)
+
+<a id="desktop"></a>
+
+## Kestrel Desktop
+
+[`app/`](app/) — Die Tauri-2-App startet und stoppt dieselbe kestrel-Binärdatei und schreibt die Konfiguration wie kestrel init. Du kannst Clientbefehle kopieren, Budgets und Zeitfenster ändern. Die Übersicht ruft jede Sekunde über GET /kestrel/status Aufgabenbudgets, Erreichbarkeit, p50/p99-Latenz und letzte Anfragen ab. Blockierte Anfragen erscheinen rot mit Begründung. Das Design folgt dem System, die Kopfzeile bietet acht Sprachen.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/app-dashboard-dark.png" />
+  <img src="docs/screenshots/app-dashboard-light.png" alt="Kestrel Desktop · Übersicht" width="900" />
+</picture>
+
+[GitHub Actions](.github/workflows/desktop.yml) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+
+Derzeit nur als unsignierte Workflow-Artefakte verfügbar, noch in keinem Release. macOS Gatekeeper und Windows SmartScreen zeigen Warnungen an.
+
+### Lokal bauen
+
+```sh
+cargo build --release --locked
+mkdir -p app/src-tauri/binaries
+cp target/release/kestrel "app/src-tauri/binaries/kestrel-$(rustc -vV | sed -n 's/host: //p')"
+cd app && npm ci && npx tauri build
+```
+
+`npm test` (Vitest) · `npm run screenshots` — Beide prüfen die Oberfläche ohne Fenster, die Aufnahmen nutzen Chrome im Headless-Modus mit Testdaten. In `app/src-tauri` prüft `cargo test` Initialisierung, Start, Status und Stopp der echten Binärdatei.
+
+### `GET /kestrel/status`
+
+Client und `Host` müssen Loopback-Adressen verwenden, sonst folgt `403` zum Schutz vor DNS-Rebinding. Ohne Schlüssel, Inhalte, Abfrageparameter oder Modelltext. TCP-Prüfung alle 10 s, Latenz nur für weitergeleitete Anfragen, Verlauf der letzten 200.
+
+- `version`, `uptime_s`, `config` (`listen`, `upstream`, Budgets)
+- `upstream` → `reachable`, `target`, `connect_ms`, `error`
+- `latency` → `samples`, `p50_ms`, `p99_ms`
+- `tasks` → ID → `requests`, `input_bytes` (`used` / `limit` / `remaining`), `output_bytes`, `model_tokens`
+- `recent_requests` → `method`, `path`, `status`, `duration_ms`, `blocked`, `reason`, `task`
+
+<a id="help"></a>
+
+## Fehlerbehebung
+
+Bei 429 vermuten Clients eine Ratenbegrenzung, wiederholen Anfragen oder verbergen den Grund. Deshalb antwortet Kestrel bei Ablehnung mit 400. `x-should-retry: false` · HTTP 400 / 502
+
+| stderr / HTTP | Ursache und Lösung |
+| --- | --- |
+| `kestrel: no upstream configured. Run kestrel init --upstream <URL> ...` | Konfiguration fehlt. `kestrel init --upstream <URL>` · `KESTREL_UPSTREAM` |
+| `kestrel: 127.0.0.1:8787 is already in use, probably by another kestrel ...` | Port belegt. Beende den anderen Prozess oder ändere Port und Client-URL. `--listen 127.0.0.1:<port>` |
+| `drop the trailing /v1: clients already send /v1/... paths` | Entferne das abschließende `/v1`. `--upstream` |
+| `upstream_unreachable` · stderr → `502 Kestrel: could not connect to the upstream ...` | Starte den Zielserver oder korrigiere die URL. Für weitere Versuche `--upstream` · `--retries 2 --max-attempts 3` |
+| `400 Kestrel: request body is N bytes, over the per-request limit of 1048576 ...` | Kürze den Verlauf oder erhöhe das Limit (erste Claude-Code-Anfrage ≈ 90 KB). `--max-request-bytes` ≤ 64 MiB |
+| `400 Kestrel: this task already used its 32 requests ...` / `... over its limit of ...` | Budget verbraucht. Verwende eine neue ID oder erhöhe die Limits. `X-Kestrel-Task-Id` · `--max-task-requests` / `--max-task-input-bytes` |
+| `400 Kestrel: identical request #4 inside the duplicate window ...` | Vier identische Anfragen in 2 s. Prüfe die Wiederholungsschleife, erhöhe das Limit oder deaktiviere die Prüfung. `--max-identical-requests` / `--duplicate-window-ms 0` |
+| `400 Kestrel: X-Kestrel-Task-Id must be sent once, as 1-64 characters ...` | Prüfe Wert und Anzahl der Header. `X-Kestrel-Task-Id` · 1–64 · `A-Za-z0-9._-` |
+
+<a id="performance"></a>
+
+## Messwerte
+
+Apple M5 mit sofort antwortendem lokalem Testserver, ohne Modelllaufzeit. Die Grafik zeigt den Ablauf schematisch. Median aus drei Läufen im Release-Modus, direkt oder über Kestrel zum Testserver im selben Prozess. Pro SSE-Ereignis ein eigener Chunk.
+
+Apple M5 (10 Kerne) · macOS 26.5 · 4 KiB + `x-api-key` · 22 × Anthropic SSE
+
+| API | p50 Direkt | p50 Kestrel | p99 Direkt | p99 Kestrel | Durchsatz (Direkt) | Durchsatz (Kestrel) |
+| --- | --- | --- | --- | --- | --- | --- |
+| JSON | 35 µs | 87 µs (+51 µs) | 67 µs | 108 µs (+41 µs) | 39,300 req/s | 15,300 req/s |
+| SSE | 201 µs | 285 µs (+82 µs) | 258 µs | 329 µs (+69 µs) | 23,000 req/s | 7,400 req/s |
+
+Mit Standardwerten 200 Anfragen zum Aufwärmen, danach 2000 nacheinander. Durchsatz mit 32 parallelen Verbindungen über 5 s ohne Duplikatprüfung, da sonst über 4096 verschiedene Inhalte in 2 s (etwa 2000/s) abgelehnt werden. `--duplicate-window-ms 0` · `duplicate_tracker_capacity`
+
+JSON +51 µs p50 · SSE +82 µs p50 · 15.3k / 7.4k req/s · RSS 3.6 → 5.8 MiB
+
+```sh
+cargo build --release --locked
+cargo run --release --locked --example overhead -- target/release/kestrel
+```
+
+## Einstellungen
+
+Priorität in absteigender Reihenfolge — CLI → `KESTREL_*` → `$KESTREL_CONFIG` (`~/.config/kestrel/kestrel.env`, `KEY=VALUE`) · `kestrel serve --help`
+
+| Option | Umgebungsvariable | Standardwert |
+| --- | --- | --- |
+| `--listen` | `KESTREL_LISTEN` | `127.0.0.1:8787` |
+| `--upstream` | `KESTREL_UPSTREAM` | erforderlich |
+| `--max-request-bytes` | `KESTREL_MAX_REQUEST_BYTES` | 1,048,576 |
+| `--max-task-requests` | `KESTREL_MAX_TASK_REQUESTS` | 32 |
+| `--max-task-input-bytes` | `KESTREL_MAX_TASK_INPUT_BYTES` | 8,388,608 |
+| `--duplicate-window-ms` | `KESTREL_DUPLICATE_WINDOW_MS` | 2,000 (0 deaktiviert) |
+| `--max-identical-requests` | `KESTREL_MAX_IDENTICAL_REQUESTS` | 3 |
+| `--max-attempts` | `KESTREL_MAX_ATTEMPTS` | 1 |
+| `--retries` | `KESTREL_RETRIES` | 0 |
+
+## Datenschutz und Grenzen
+
+- Die JSON-Protokolle auf stderr (request, response_usage) enthalten weder Abfrageparameter, Inhalte, Prompts oder Modelltext noch Zugangsdaten oder ursprüngliche Aufgaben-IDs.
+- Nur Verbindungsfehler führen zu weiteren Versuchen, höchstens bis zum kleineren Wert aus --max-attempts und 1 + --retries. Danach folgt 502. HTTP-Fehler des Ziels bleiben unverändert.
+- Die Nutzungsanalyse liest bis zu 1 MiB unkomprimiertes JSON. SSE-Ereignisse dürfen höchstens 1 MiB groß sein. Komprimiertes SSE führt zu unsupported_sse_encoding.
+- HTTP → `x-kestrel-estimate-bytes`, `x-kestrel-limit-bytes` · `X-Kestrel-Task-Id` → `x-kestrel-task-requests`, `x-kestrel-task-input-bytes`
+- HTTP 400 → `request_bytes_exceeded`, `task_requests_exceeded`, `task_input_bytes_exceeded`, `duplicate_request`, `duplicate_tracker_capacity`
+- [简体中文](README.zh-CN.md)
+
+## Tests
+
+```sh
+cargo test --offline --locked
+```
+
+Nach Installation der Abhängigkeiten spielen lokale Tests echte Clientanfragen ohne Modell und Internetzugang nach. [`tests/gateway.rs`](tests/gateway.rs) · [`tests/clients.rs`](tests/clients.rs)
+
+## Statische Website und Erzeugung der Grafiken
+
+[`site/`](site/index.html) · [`languages.js`](site/languages.js) · [GitHub Pages](.github/workflows/pages.yml) · [`assets/`](assets) · [`social-preview.png`](assets/social-preview.png)
+
+Keine externen Schriftarten, externen Skripte oder Tracker.
+
+`logo.svg` · `logo-mark.svg` · `hero.svg` · `hero-dark.svg` · `social-preview.svg` · PNG · `favicon.ico`
+
+- `python3 scripts/brand/hero.py`
+- `sh scripts/brand/export.sh` (Chrome)
+- `python3 -I scripts/brand/demo.py target/release/kestrel assets/demo.svg`
+
+[MIT](LICENSE)

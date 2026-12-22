@@ -10,7 +10,7 @@
 
 [![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?sort=semver&color=C4521F)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![License](https://img.shields.io/github/license/wunianze666-netizen/kestrel?color=7E93A8)](LICENSE) [![Rust](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fwunianze666-netizen%2Fkestrel%2Fmain%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&prefix=%E2%89%A5%20&label=rust&logo=rust&color=1C2733)](Cargo.toml)
 
-**English** · [简体中文](README.zh-CN.md)
+**English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
 [Website](https://wunianze666-netizen.github.io/kestrel/) · [Quick start](#quick-start) · [Desktop app](#desktop-app) · [Troubleshooting](#troubleshooting) · [Overhead](#overhead) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases)
 
@@ -23,7 +23,7 @@
 </picture>
 </div>
 
-- **Local only by default.** It binds to `127.0.0.1:8787`, runs as a single binary, and has no GUI. It never starts a model.
+- **Local only by default.** It binds to `127.0.0.1:8787`, runs as a single binary, and needs no GUI. It never starts a model.
 - **Budget guardrails.** It sets per-request and per-task caps on request-body bytes and request count, and over-budget requests get a `400` whose `error.message` says which flag to change, plus `reason`, `estimate`, and `limit`.
 - **Duplicate blocking.** Identical requests that repeat inside a time window are rejected before they reach the upstream.
 - **Stream protection.** SSE events are forwarded in their original byte order. A `tool_calls` finish that has no tool deltas, or an upstream disconnect, ends the stream with an error instead of a silent success.
@@ -150,7 +150,7 @@ See [deployment](docs/deployment.md) for release installation, containers, and h
 
 ## Desktop app
 
-Kestrel Desktop (`app/`, Tauri 2) wraps the same `kestrel` binary. It starts and stops the gateway, writes the config the way `kestrel init` does, shows copyable setup commands for Claude Code, Codex and OpenCode, and edits budgets and the duplicate window. The dashboard polls the gateway's local `GET /kestrel/status` every second: per-task budget bars, upstream reachability, p50/p99 latency, and recent requests with blocked ones in red and their reason. It follows the system light/dark theme and language (English or Simplified Chinese, switchable in the header).
+Kestrel Desktop (`app/`, Tauri 2) wraps the same `kestrel` binary. It starts and stops the gateway, writes the config the way `kestrel init` does, shows copyable setup commands for Claude Code, Codex and OpenCode, and edits budgets and the duplicate window. The dashboard polls the gateway's local `GET /kestrel/status` every second: per-task budget bars, upstream reachability, p50/p99 latency, and recent requests with blocked ones in red and their reason. It follows the system light/dark theme and language (eight languages, switchable in the header).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/app-dashboard-dark.png" />
@@ -241,7 +241,7 @@ The integration tests in `tests/gateway.rs` and `tests/clients.rs` use localhost
 
 ## Website
 
-The static site lives in [`site/`](site/index.html): one HTML file with inline CSS, no external fonts, scripts, or network requests. The [Pages workflow](.github/workflows/pages.yml) publishes it with the logo, favicon, hero, demo and [`assets/social-preview.png`](assets/social-preview.png).
+The static site lives in [`site/`](site/index.html): HTML with inline CSS and a local [language bundle](site/languages.js), without third-party scripts or fonts. The [Pages workflow](.github/workflows/pages.yml) publishes it with the logo, favicon, hero, demo, desktop screenshots and [`assets/social-preview.png`](assets/social-preview.png).
 
 Brand assets live in [`assets/`](assets): hand-written `logo.svg`, `logo-mark.svg`, `hero.svg`, `hero-dark.svg` and `social-preview.svg`, plus PNG and `favicon.ico` exports. Regenerate them with `python3 scripts/brand/hero.py`, `sh scripts/brand/export.sh` (headless Chrome), and `python3 -I scripts/brand/demo.py target/release/kestrel assets/demo.svg`.
 

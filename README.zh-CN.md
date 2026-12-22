@@ -10,9 +10,9 @@
 
 [![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?sort=semver&color=C4521F)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![License](https://img.shields.io/github/license/wunianze666-netizen/kestrel?color=7E93A8)](LICENSE) [![Rust](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fwunianze666-netizen%2Fkestrel%2Fmain%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&prefix=%E2%89%A5%20&label=rust&logo=rust&color=1C2733)](Cargo.toml)
 
-[English](README.md) · **简体中文**
+[English](README.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
-[官网](https://wunianze666-netizen.github.io/kestrel/) · [快速开始](README.md#quick-start) · [桌面 App](#桌面-app) · [故障排查](README.md#troubleshooting) · [网关开销](README.md#overhead) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases)
+[官网](https://wunianze666-netizen.github.io/kestrel/?lang=zh-CN) · [快速开始](#start) · [桌面 App](#桌面-app) · [故障排查](#help) · [网关开销](#performance) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases)
 
 </div>
 
@@ -31,6 +31,8 @@
 > Kestrel 统计的是**请求体字节数**，以及上游主动报告的模型 token。这些都是用于护栏的用量估算，不是真实账单，也不代表费用。
 
 Kestrel 不是 Magpie 的完整替代品。它只覆盖本地转发、预算、重复阻断和 SSE 检查。默认只监听本机 `127.0.0.1`，不记录完整 prompt 或请求体。
+
+<a id="start"></a>
 
 ## 安装
 
@@ -63,7 +65,7 @@ curl --fail http://127.0.0.1:8787/healthz
 
 ## 桌面 App
 
-Kestrel 桌面版（`app/`，Tauri 2）包装同一个 `kestrel` 二进制：一键启动和停止网关，像 `kestrel init` 一样写配置，为 Claude Code、Codex、OpenCode 显示可复制的接入命令，并可修改预算和重复窗口。面板每秒读取网关本机的 `GET /kestrel/status`，显示各任务的预算进度条、上游连通性、p50/p99 延迟，以及最近请求（被拦下的标红并显示原因）。亮暗主题和界面语言跟随系统（英文或简体中文，可在顶栏手动切换）。
+Kestrel 桌面版（`app/`，Tauri 2）包装同一个 `kestrel` 二进制：一键启动和停止网关，像 `kestrel init` 一样写配置，为 Claude Code、Codex、OpenCode 显示可复制的接入命令，并可修改预算和重复窗口。面板每秒读取网关本机的 `GET /kestrel/status`，显示各任务的预算进度条、上游连通性、p50/p99 延迟，以及最近请求（被拦下的标红并显示原因）。亮暗主题和界面语言跟随系统（支持八种语言，可在顶栏手动切换）。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/app-dashboard-zh-dark.png" />
@@ -92,7 +94,76 @@ kestrel init --upstream http://127.0.0.1:8080   # 写入 ~/.config/kestrel/kestr
 kestrel serve                                   # 监听 http://127.0.0.1:8787
 ```
 
-把客户端的 base URL 指向 `http://127.0.0.1:8787`（Codex 和 OpenCode 用 `http://127.0.0.1:8787/v1`）。三种客户端的具体配置见 [README.md](README.md#3-point-your-agent-at-kestrel)。上游地址不要带 `/v1`，客户端路径和查询串会接在上游基地址之后。
+把客户端的 base URL 指向 `http://127.0.0.1:8787`（Codex 和 OpenCode 用 `http://127.0.0.1:8787/v1`）。三种客户端的具体配置见 [接入客户端](#clients)。上游地址不要带 `/v1`，客户端路径和查询串会接在上游基地址之后。
+
+<a id="clients"></a>
+
+## 接入客户端
+
+密钥由客户端管理。Claude Code 使用 Anthropic API，Codex 和 OpenCode 使用 OpenAI API。若要直连两家服务商，需另开一个实例，例如 `kestrel serve --listen 127.0.0.1:8788 --upstream https://api.openai.com`，并将对应客户端的端口改为 8788。若上游同时支持两种 API，只需一个实例。
+
+**Claude Code** (Anthropic Messages API, `x-api-key`)
+
+```sh
+export ANTHROPIC_BASE_URL=http://127.0.0.1:8787
+export ANTHROPIC_API_KEY=sk-ant-...        # sent as x-api-key
+claude
+```
+
+**Codex** (OpenAI Responses API, `Authorization: Bearer`)
+
+将 `kestrel init` 生成的配置复制到 Codex 目录。
+
+```sh
+cp ~/.config/kestrel/codex.config.toml "${CODEX_HOME:-$HOME/.codex}/kestrel.config.toml"
+export OPENAI_API_KEY=sk-...
+codex --profile kestrel
+```
+
+`codex.config.toml` 的内容如下。
+
+```toml
+model = "gpt-5.5"
+model_provider = "kestrel"
+
+[model_providers.kestrel]
+name = "Kestrel"
+base_url = "http://127.0.0.1:8787/v1"
+env_key = "OPENAI_API_KEY"
+wire_api = "responses"
+```
+
+**OpenCode** (OpenAI Chat Completions, `Authorization: Bearer`)
+
+```sh
+export OPENAI_API_KEY=sk-...
+OPENCODE_CONFIG=~/.config/kestrel/opencode.json opencode
+```
+
+也可以把以下 `provider.kestrel` 合并到项目的 `opencode.json`。
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "kestrel": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Kestrel",
+      "options": { "baseURL": "http://127.0.0.1:8787/v1", "apiKey": "{env:OPENAI_API_KEY}" },
+      "models": { "gpt-5.5": { "name": "gpt-5.5" } }
+    }
+  },
+  "model": "kestrel/gpt-5.5"
+}
+```
+
+通过 `kestrel init --model <name>` 为 Codex 和 OpenCode 选择上游支持的模型。2026-12-22 已用 Claude Code 2.1.332、codex-cli 0.179.0、opencode 1.19.6 分别通过本地 mock 完成含工具调用的流式对话，见 [请求回放](tests/clients.rs)。
+
+| 客户端 | 设置任务请求头 |
+| --- | --- |
+| Claude Code | `export ANTHROPIC_CUSTOM_HEADERS='X-Kestrel-Task-Id: refactor-42'` |
+| Codex | `[model_providers.kestrel]`: `http_headers = { "X-Kestrel-Task-Id" = "refactor-42" }` |
+| OpenCode | `provider.kestrel.options`: `"headers": { "X-Kestrel-Task-Id": "refactor-42" }` |
 
 ## 配置示例
 
@@ -153,8 +224,25 @@ curl -s http://127.0.0.1:8787/v1/chat/completions \
 - 所有状态只存在进程内存中，重启即清零。最多接纳 4096 个任务。
 - 预算单位是请求体字节，不是 token，也不是金额。
 - JSON 用量解析最多检查 1 MiB 未压缩响应体。SSE 要求未压缩，且单个事件不超过 1 MiB，压缩的 SSE 会返回 `unsupported_sse_encoding`。
-- 没有 GUI、没有持久化、没有多上游路由或负载均衡，也不自带鉴权。
+- 命令行网关可独立运行，任务状态不持久化、没有多上游路由或负载均衡，也不自带鉴权。
 - 不是 Magpie 的完整替代品。
+
+<a id="help"></a>
+
+## 故障排查
+
+| stderr / HTTP | 原因和处理方法 |
+| --- | --- |
+| `kestrel: no upstream configured. Run kestrel init --upstream <URL> ...` | 未指定上游。运行 `kestrel init --upstream <URL>` 或设置 `KESTREL_UPSTREAM`。 |
+| `kestrel: 127.0.0.1:8787 is already in use, probably by another kestrel ...` | 端口被占用。停止其他进程，或使用 `--listen 127.0.0.1:<port>` 并更新客户端地址。 |
+| `drop the trailing /v1: clients already send /v1/... paths` | 删除上游地址末尾的 `/v1`。 |
+| stderr `upstream_unreachable` at start; client shows `502 Kestrel: could not connect to the upstream ...` | 启动上游或修正 `--upstream`，需要重试时使用 `--retries 2 --max-attempts 3`。 |
+| `400 Kestrel: request body is N bytes, over the per-request limit of 1048576 ...` | 压缩会话或调高 `--max-request-bytes`（最高 64 MiB）。Claude Code 首轮就约 90 KB。 |
+| `400 Kestrel: this task already used its 32 requests ...` / `... over its limit of ...` | 更换 `X-Kestrel-Task-Id`，或调高 `--max-task-requests` / `--max-task-input-bytes`。 |
+| `400 Kestrel: identical request #4 inside the duplicate window ...` | 2 秒内提交了 4 次相同请求。检查重试循环，调高 `--max-identical-requests` 或用 `--duplicate-window-ms 0` 关闭检测。 |
+| `400 Kestrel: X-Kestrel-Task-Id must be sent once, as 1-64 characters ...` | 检查任务标识是否合法，确保请求头只发送一次。 |
+
+<a id="performance"></a>
 
 ## 网关开销
 
@@ -184,6 +272,6 @@ cargo test --offline --locked
 
 ## 官网
 
-静态官网在 [`site/`](site/index.html)，是单个内嵌 CSS 的 HTML 文件，不加载外部字体、脚本或发起网络请求。[Pages workflow](.github/workflows/pages.yml) 会连同 logo、favicon、hero、终端演示和 [`assets/social-preview.png`](assets/social-preview.png) 一起发布。
+静态官网在 [`site/`](site/index.html)，使用内嵌 CSS 和[本地语言包](site/languages.js)，不加载外部字体或第三方脚本。[Pages workflow](.github/workflows/pages.yml) 会连同 logo、favicon、hero、终端演示、桌面端截图和 [`assets/social-preview.png`](assets/social-preview.png) 一起发布。
 
 品牌资产在 [`assets/`](assets)：手写的 `logo.svg`、`logo-mark.svg`、`hero.svg`、`hero-dark.svg` 和 `social-preview.svg`，以及导出的 PNG 和 `favicon.ico`。重新生成：`python3 scripts/brand/hero.py`、`sh scripts/brand/export.sh`（无界面 Chrome）、`python3 -I scripts/brand/demo.py target/release/kestrel assets/demo.svg`。

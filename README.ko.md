@@ -1,0 +1,276 @@
+<div align="center">
+
+<img src="assets/logo-mark.svg" alt="Kestrel" width="88" />
+
+# Kestrel
+
+### 모델에 도달하기 전에 모든 AI 요청을 로컬에서 검사합니다.
+
+**Rust 실행 파일 하나로 Claude Code, Codex, OpenCode를 OpenAI 또는 Anthropic 호환 API 하나에 연결합니다. 작업별 한도를 설정하고 중복 요청을 차단하며 SSE 스트림 오류를 감지합니다.**
+
+[![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?sort=semver&color=C4521F)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![License](https://img.shields.io/github/license/wunianze666-netizen/kestrel?color=7E93A8)](LICENSE) [![Rust](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fwunianze666-netizen%2Fkestrel%2Fmain%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&prefix=%E2%89%A5%20&label=rust&logo=rust&color=1C2733)](Cargo.toml)
+
+[English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · **한국어** · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
+
+[웹사이트](https://wunianze666-netizen.github.io/kestrel/?lang=ko) · [빠른 시작](#start) · [Kestrel Desktop](#desktop) · [문제 해결](#help) · [성능 측정](#performance) · [릴리스](https://github.com/wunianze666-netizen/kestrel/releases)
+
+</div>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg" />
+  <img src="assets/hero.svg" alt="Rust 실행 파일 하나로 Claude Code, Codex, OpenCode를 OpenAI 또는 Anthropic 호환 API 하나에 연결합니다. 작업별 한도를 설정하고 중복 요청을 차단하며 SSE 스트림 오류를 감지합니다. JSON +51 µs p50 · SSE +82 µs p50 · 15.3k / 7.4k req/s · 3.6–5.8 MiB RSS" width="1200" />
+</picture>
+</div>
+
+- **사용 한도** — 요청별 본문 크기와 X-Kestrel-Task-Id별 총 바이트 및 요청 수를 제한합니다. HTTP 400의 error.message에 조정할 옵션을 표시하고 reason, estimate, limit을 반환합니다.
+- **중복 차단** — 일정 시간 안에 메서드, 경로, 쿼리, 인증 정보, 작업, 본문이 같은 요청이 한도를 넘으면 전달 전에 차단합니다(duplicate_request).
+- **JSON / SSE** — JSON과 SSE의 바이트 순서를 유지합니다. 도구 호출 증분 없이 tool_calls로 끝나거나 업스트림 연결이 끊기면 스트림을 오류로 종료합니다. 스트리밍 시작 후에는 재시도하지 않습니다.
+
+> 한도는 요청 수와 본문 바이트로 계산합니다. 출력 바이트와 보고된 토큰은 통계에만 사용합니다. 추정치는 청구액이나 절감액을 뜻하지 않습니다. 메모리에 작업과 활성 해시를 각각 4096개까지 보관하며 재시작하면 초기화됩니다. 다중 업스트림 라우팅, 부하 분산, 자체 인증, 모델 실행은 지원하지 않으며 Magpie를 완전히 대체하지 않습니다.
+
+<div align="center">
+<img src="assets/demo.svg" alt="kestrel init → kestrel serve → HTTP 200 / HTTP 400 → /healthz" width="900" />
+<br /><sub>로컬 모의 서버에서 기록 · <a href="scripts/brand/demo.py"><code>scripts/brand/demo.py</code></a></sub>
+</div>
+
+<a id="start"></a>
+
+## 빠른 시작
+
+### 1. 설치
+
+Linux x86_64 · macOS arm64 — 최신 릴리스를 .sha256으로 검증하고 ~/.local/bin에 설치합니다.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh
+kestrel --version
+```
+
+필요하면 출력된 `export PATH=...`로 `~/.local/bin`을 추가하세요. 버전 고정 예시 `... | sh -s v0.1.1`
+
+Windows x86_64 — ZIP과 .sha256을 내려받아 Get-FileHash로 검증하세요. [배포 안내](docs/deployment.md#install-a-github-release)
+
+안정 버전 Rust와 Cargo로 소스 빌드 — `cargo install --locked --git https://github.com/wunianze666-netizen/kestrel`
+
+### 2. 설정 및 시작
+
+```sh
+kestrel init --upstream https://api.anthropic.com   # or https://api.openai.com, or http://127.0.0.1:8080
+kestrel serve
+```
+
+`kestrel init`은 `~/.config/kestrel/kestrel.env`와 같은 디렉터리에 Codex 프로필과 OpenCode 설정도 만들고 다음 단계를 안내합니다. 클라이언트가 `/v1/...`을 보내므로 기본 URL 끝에 `/v1`을 붙이지 마세요. `kestrel serve`는 요청마다 stderr에 JSON 한 줄을 기록합니다.
+
+`http://127.0.0.1:8787` · `curl http://127.0.0.1:8787/healthz` — GET /healthz의 200 ok는 게이트웨이 실행 상태만 나타냅니다. 업스트림과 인증 정보는 검사하지 않습니다.
+
+기본적으로 로컬에서만 수신합니다. Claude Code(Anthropic)와 Codex / OpenCode(OpenAI)를 각 공급자에 직접 연결하려면 인스턴스를 하나 더 실행하세요. 두 API를 모두 지원하는 서버라면 하나로 충분합니다.
+
+`kestrel serve --listen 127.0.0.1:8788 --upstream https://api.openai.com`
+
+### 3. 클라이언트 연결
+
+키는 클라이언트에서 관리합니다. 키 파일을 읽지 않으며 Authorization과 x-api-key는 --upstream에만 그대로 전달합니다. 원격 측정은 없습니다.
+
+**Claude Code** (Anthropic Messages API, `x-api-key`)
+
+```sh
+export ANTHROPIC_BASE_URL=http://127.0.0.1:8787
+export ANTHROPIC_API_KEY=sk-ant-...        # sent as x-api-key
+claude
+```
+
+**Codex** (OpenAI Responses API, `Authorization: Bearer`)
+
+생성한 프로필을 Codex 설정 디렉터리로 복사하세요.
+
+```sh
+cp ~/.config/kestrel/codex.config.toml "${CODEX_HOME:-$HOME/.codex}/kestrel.config.toml"
+export OPENAI_API_KEY=sk-...
+codex --profile kestrel
+```
+
+`codex.config.toml`
+
+```toml
+model = "gpt-5.5"
+model_provider = "kestrel"
+
+[model_providers.kestrel]
+name = "Kestrel"
+base_url = "http://127.0.0.1:8787/v1"
+env_key = "OPENAI_API_KEY"
+wire_api = "responses"
+```
+
+**OpenCode** (OpenAI Chat Completions, `Authorization: Bearer`)
+
+```sh
+export OPENAI_API_KEY=sk-...
+OPENCODE_CONFIG=~/.config/kestrel/opencode.json opencode
+```
+
+또는 아래 `provider.kestrel`을 프로젝트의 `opencode.json`에 병합하세요.
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "kestrel": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Kestrel",
+      "options": { "baseURL": "http://127.0.0.1:8787/v1", "apiKey": "{env:OPENAI_API_KEY}" },
+      "models": { "gpt-5.5": { "name": "gpt-5.5" } }
+    }
+  },
+  "model": "kestrel/gpt-5.5"
+}
+```
+
+Codex와 OpenCode에는 `kestrel init --model <name>`으로 업스트림이 지원하는 모델을 지정하세요. 다음 버전에서 로컬 모의 서버로 도구 호출을 포함한 스트리밍을 검증했습니다.
+
+2026-12-22 · Claude Code 2.1.332 · codex-cli 0.179.0 · opencode 1.19.6 · [`tests/clients.rs`](tests/clients.rs)
+
+### 작업별 한도
+
+`X-Kestrel-Task-Id` · 1–64 · `A-Za-z0-9._-` — ID와 인증 정보로 작업을 구분합니다. ID가 없어도 본문 크기 제한과 중복 검사는 적용됩니다. 헤더는 한 번만 보내세요.
+
+| CLI | X-Kestrel-Task-Id |
+| --- | --- |
+| Claude Code | `export ANTHROPIC_CUSTOM_HEADERS='X-Kestrel-Task-Id: refactor-42'` |
+| Codex | `[model_providers.kestrel]`: `http_headers = { "X-Kestrel-Task-Id" = "refactor-42" }` |
+| OpenCode | `provider.kestrel.options`: `"headers": { "X-Kestrel-Task-Id": "refactor-42" }` |
+
+### Docker
+
+Compose는 호스트 루프백(127.0.0.1:8787)에만 포트를 엽니다. 컨테이너에서 연결 가능한 업스트림을 지정하세요. 외부 공개 전에는 인증과 TLS를 추가하세요.
+
+```sh
+git clone https://github.com/wunianze666-netizen/kestrel.git && cd kestrel
+KESTREL_UPSTREAM=https://api.anthropic.com docker compose up --build
+curl --fail http://127.0.0.1:8787/healthz
+```
+
+[배포 안내](docs/deployment.md) · [지원 플랫폼](docs/support-matrix.md) · [아키텍처](docs/architecture.md)
+
+<a id="desktop"></a>
+
+## Kestrel Desktop
+
+[`app/`](app/) — Tauri 2에서 같은 kestrel 실행 파일을 시작하거나 중지하고 kestrel init과 같은 설정을 저장합니다. 연결 명령을 복사하고 한도와 중복 감지 기간을 조정할 수 있습니다. 대시보드는 매초 GET /kestrel/status로 작업별 한도, 연결 상태, p50/p99 지연 시간과 최근 요청을 확인합니다. 차단된 요청은 사유와 함께 빨간색으로 표시합니다. 시스템 테마를 따르며 상단에서 8개 언어를 선택할 수 있습니다.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/app-dashboard-dark.png" />
+  <img src="docs/screenshots/app-dashboard-light.png" alt="Kestrel Desktop · 대시보드" width="900" />
+</picture>
+
+[GitHub Actions](.github/workflows/desktop.yml) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+
+아직 정식 릴리스에 포함되지 않은 서명 없는 빌드 결과물입니다. macOS Gatekeeper와 Windows SmartScreen에서 경고가 표시됩니다.
+
+### 로컬 빌드
+
+```sh
+cargo build --release --locked
+mkdir -p app/src-tauri/binaries
+cp target/release/kestrel "app/src-tauri/binaries/kestrel-$(rustc -vV | sed -n 's/host: //p')"
+cd app && npm ci && npx tauri build
+```
+
+`npm test` (Vitest) · `npm run screenshots` — 창을 열지 않고 UI를 검사하며 스크린샷에는 모의 데이터와 헤드리스 Chrome을 사용합니다. `app/src-tauri`에서 `cargo test`로 실제 실행 파일의 초기화, 시작, 상태 조회, 중지를 검사합니다.
+
+### `GET /kestrel/status`
+
+클라이언트와 `Host`가 모두 루프백이어야 합니다. 그 외에는 DNS 리바인딩 방지를 위해 `403`을 반환합니다. 키, 본문, 쿼리, 모델 출력은 제외합니다. TCP 검사는 10초 간격이며 지연 시간은 전달한 요청만, 기록은 최근 200건만 포함합니다.
+
+- `version`, `uptime_s`, `config` (`listen`, `upstream`, 사용 한도)
+- `upstream` → `reachable`, `target`, `connect_ms`, `error`
+- `latency` → `samples`, `p50_ms`, `p99_ms`
+- `tasks` → ID → `requests`, `input_bytes` (`used` / `limit` / `remaining`), `output_bytes`, `model_tokens`
+- `recent_requests` → `method`, `path`, `status`, `duration_ms`, `blocked`, `reason`, `task`
+
+<a id="help"></a>
+
+## 문제 해결
+
+클라이언트가 429를 속도 제한으로 간주해 재시도하거나 사유를 숨기므로 거부 시 400을 사용합니다. `x-should-retry: false` · HTTP 400 / 502
+
+| stderr / HTTP | 원인과 조치 |
+| --- | --- |
+| `kestrel: no upstream configured. Run kestrel init --upstream <URL> ...` | 설정이 없습니다. `kestrel init --upstream <URL>` · `KESTREL_UPSTREAM` |
+| `kestrel: 127.0.0.1:8787 is already in use, probably by another kestrel ...` | 포트가 사용 중입니다. 기존 프로세스를 중지하거나 포트와 클라이언트 URL을 변경하세요. `--listen 127.0.0.1:<port>` |
+| `drop the trailing /v1: clients already send /v1/... paths` | 끝의 `/v1`을 제거하세요. `--upstream` |
+| `upstream_unreachable` · stderr → `502 Kestrel: could not connect to the upstream ...` | 업스트림을 시작하거나 URL을 수정하세요. 재시도 예시 `--upstream` · `--retries 2 --max-attempts 3` |
+| `400 Kestrel: request body is N bytes, over the per-request limit of 1048576 ...` | 대화를 요약하거나 한도를 늘리세요(Claude Code 첫 요청만 약 90 KB). `--max-request-bytes` ≤ 64 MiB |
+| `400 Kestrel: this task already used its 32 requests ...` / `... over its limit of ...` | 작업 한도를 소진했습니다. 새 ID를 쓰거나 한도를 늘리세요. `X-Kestrel-Task-Id` · `--max-task-requests` / `--max-task-input-bytes` |
+| `400 Kestrel: identical request #4 inside the duplicate window ...` | 2초 안에 같은 본문이 4번 전송됐습니다. 재시도 루프를 점검하고 한도를 높이거나 검사를 끄세요. `--max-identical-requests` / `--duplicate-window-ms 0` |
+| `400 Kestrel: X-Kestrel-Task-Id must be sent once, as 1-64 characters ...` | 헤더 값과 중복 여부를 확인하세요. `X-Kestrel-Task-Id` · 1–64 · `A-Za-z0-9._-` |
+
+<a id="performance"></a>
+
+## 성능 측정
+
+Apple M5에서 즉시 응답하는 로컬 모의 서버로 측정했습니다. 모델 처리 시간은 제외했습니다. 그림은 요청 흐름을 설명합니다. 릴리스 빌드에서 프로세스 내 모의 서버에 직접 또는 Kestrel을 통해 연결한 3회 측정의 중앙값입니다. SSE 이벤트마다 별도 청크를 사용합니다.
+
+Apple M5 (10코어) · macOS 26.5 · 4 KiB + `x-api-key` · 22 × Anthropic SSE
+
+| API | p50 직접 연결 | p50 Kestrel | p99 직접 연결 | p99 Kestrel | 처리량 (직접 연결) | 처리량 (Kestrel) |
+| --- | --- | --- | --- | --- | --- | --- |
+| JSON | 35 µs | 87 µs (+51 µs) | 67 µs | 108 µs (+41 µs) | 39,300 req/s | 15,300 req/s |
+| SSE | 201 µs | 285 µs (+82 µs) | 258 µs | 329 µs (+69 µs) | 23,000 req/s | 7,400 req/s |
+
+기본 설정에서 200회 예열 후 2000회 순차 측정했습니다. 처리량은 동시 연결 32개로 5초간 측정했습니다. 기본값은 2초에 4096종(초당 약 2000개)을 넘으면 거부하므로 중복 검사를 껐습니다. `--duplicate-window-ms 0` · `duplicate_tracker_capacity`
+
+JSON +51 µs p50 · SSE +82 µs p50 · 15.3k / 7.4k req/s · RSS 3.6 → 5.8 MiB
+
+```sh
+cargo build --release --locked
+cargo run --release --locked --example overhead -- target/release/kestrel
+```
+
+## 설정
+
+설정 우선순위(높은 순) — CLI → `KESTREL_*` → `$KESTREL_CONFIG` (`~/.config/kestrel/kestrel.env`, `KEY=VALUE`) · `kestrel serve --help`
+
+| 옵션 | 환경 변수 | 기본값 |
+| --- | --- | --- |
+| `--listen` | `KESTREL_LISTEN` | `127.0.0.1:8787` |
+| `--upstream` | `KESTREL_UPSTREAM` | 필수 |
+| `--max-request-bytes` | `KESTREL_MAX_REQUEST_BYTES` | 1,048,576 |
+| `--max-task-requests` | `KESTREL_MAX_TASK_REQUESTS` | 32 |
+| `--max-task-input-bytes` | `KESTREL_MAX_TASK_INPUT_BYTES` | 8,388,608 |
+| `--duplicate-window-ms` | `KESTREL_DUPLICATE_WINDOW_MS` | 2,000 (0이면 해제) |
+| `--max-identical-requests` | `KESTREL_MAX_IDENTICAL_REQUESTS` | 3 |
+| `--max-attempts` | `KESTREL_MAX_ATTEMPTS` | 1 |
+| `--retries` | `KESTREL_RETRIES` | 0 |
+
+## 개인정보 보호 및 제한
+
+- stderr JSON 로그(request, response_usage)에 쿼리, 본문, 프롬프트, 모델 텍스트, 인증 정보, 원본 작업 ID를 남기지 않습니다.
+- 연결 실패만 재시도하며 총 시도 횟수는 --max-attempts와 1 + --retries 중 작은 값입니다. 소진하면 502를 반환합니다. 업스트림 HTTP 오류는 그대로 전달합니다.
+- 사용량 분석은 압축하지 않은 JSON의 첫 1 MiB까지만 수행합니다. SSE 이벤트는 최대 1 MiB이며 압축 시 unsupported_sse_encoding을 반환합니다.
+- HTTP → `x-kestrel-estimate-bytes`, `x-kestrel-limit-bytes` · `X-Kestrel-Task-Id` → `x-kestrel-task-requests`, `x-kestrel-task-input-bytes`
+- HTTP 400 → `request_bytes_exceeded`, `task_requests_exceeded`, `task_input_bytes_exceeded`, `duplicate_request`, `duplicate_tracker_capacity`
+- [简体中文](README.zh-CN.md)
+
+## 테스트
+
+```sh
+cargo test --offline --locked
+```
+
+의존성을 설치하면 인터넷이나 모델 없이 실제 클라이언트 요청을 재생해 테스트합니다. [`tests/gateway.rs`](tests/gateway.rs) · [`tests/clients.rs`](tests/clients.rs)
+
+## 정적 사이트 및 이미지 재생성
+
+[`site/`](site/index.html) · [`languages.js`](site/languages.js) · [GitHub Pages](.github/workflows/pages.yml) · [`assets/`](assets) · [`social-preview.png`](assets/social-preview.png)
+
+외부 글꼴, 외부 스크립트, 추적기를 사용하지 않습니다.
+
+`logo.svg` · `logo-mark.svg` · `hero.svg` · `hero-dark.svg` · `social-preview.svg` · PNG · `favicon.ico`
+
+- `python3 scripts/brand/hero.py`
+- `sh scripts/brand/export.sh` (Chrome)
+- `python3 -I scripts/brand/demo.py target/release/kestrel assets/demo.svg`
+
+[MIT](LICENSE)

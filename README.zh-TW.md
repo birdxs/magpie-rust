@@ -1,0 +1,277 @@
+<div align="center">
+
+<img src="assets/logo-mark.svg" alt="Kestrel 標誌：一隻懸停在閘門橫杆上方的紅隼" width="88" />
+
+# Kestrel
+
+### 守在每個 AI 請求前面的本機閘道，請求到達模型之前先過它這一關。
+
+**單一 Rust 執行檔，服務 Claude Code、Codex 和 OpenCode：任務級預算、重複請求阻斷、SSE 串流檢查，轉發到一個 OpenAI 或 Anthropic 相容上游。**
+
+[![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?sort=semver&color=C4521F)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![License](https://img.shields.io/github/license/wunianze666-netizen/kestrel?color=7E93A8)](LICENSE) [![Rust](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fwunianze666-netizen%2Fkestrel%2Fmain%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&prefix=%E2%89%A5%20&label=rust&logo=rust&color=1C2733)](Cargo.toml)
+
+[English](README.md) · [简体中文](README.zh-CN.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
+
+[官網](https://wunianze666-netizen.github.io/kestrel/?lang=zh-TW) · [快速開始](#start) · [桌面 App](#桌面-app) · [故障排查](#help) · [閘道額外負擔](#performance) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases)
+
+</div>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg" />
+  <img src="assets/hero.svg" alt="Claude Code、Codex 和 OpenCode 經過 127.0.0.1:8787 上的 Kestrel 到達一個上游。Kestrel 檢查請求位元組、任務預算、重複請求和 SSE 串流，超預算請求返回 HTTP 400。實測開銷：JSON p50 +51 µs，SSE p50 +82 µs，吞吐 15.3k / 7.4k req/s，記憶體 3.6–5.8 MiB。" width="1200" />
+</picture>
+</div>
+
+<div align="center">
+<img src="assets/demo.svg" alt="終端機示範：kestrel init 寫入設定，kestrel serve 在 127.0.0.1:8787 啟動，一次請求返回 HTTP 200，一次超預算請求返回 HTTP 400 並提示調大 --max-request-bytes，/healthz 返回 ok。" width="900" />
+<br /><sub>由 <a href="scripts/brand/demo.py"><code>scripts/brand/demo.py</code></a> 以無介面方式對本地 mock 上游錄製的真實會話。</sub>
+</div>
+
+> Kestrel 統計的是**請求本文位元組數**，以及上游主動報告的模型 token。這些都是用於護欄的用量估算，不是真實帳單，也不代表費用。
+
+Kestrel 不是 Magpie 的完整替代品。它只覆蓋本地轉發、預算、重複阻斷和 SSE 檢查。預設只監聽本機 `127.0.0.1`，不記錄完整 prompt 或請求本文。
+
+<a id="start"></a>
+
+## 安裝
+
+需要 Rust 工具鏈（edition 2024）和 Cargo。
+
+```sh
+git clone https://github.com/wunianze666-netizen/kestrel.git && cd kestrel
+cargo build --release --locked
+```
+
+也可以直接用 `cargo install --path . --locked`，把執行檔裝到 `~/.cargo/bin`。
+
+Linux x86_64 和 macOS arm64 可以安裝 [GitHub Release](https://github.com/wunianze666-netizen/kestrel/releases) 預編譯版本，腳本會驗證 `.sha256` 後裝到 `~/.local/bin`：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh             # 最新版本
+curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh -s v0.1.1  # 指定版本
+```
+
+如果提示 `~/.local/bin` 不在 `PATH` 中，按提示執行那行 `export PATH=...`。
+
+Docker Compose 只在主機回送位址 `127.0.0.1:8787` 上釋出埠：
+
+```sh
+KESTREL_UPSTREAM=http://upstream.example.invalid:8080 docker compose up --build
+curl --fail http://127.0.0.1:8787/healthz
+```
+
+更多預編譯安裝、容器和健康檢查細節見[部署說明](docs/deployment.md)，各平臺的驗證範圍見[支援矩陣](docs/support-matrix.md)。
+
+## 桌面 App
+
+Kestrel 桌面版（`app/`，Tauri 2）包裝同一個 `kestrel` 執行檔：一鍵啟動和停止閘道，像 `kestrel init` 一樣寫設定，為 Claude Code、Codex、OpenCode 顯示可複製的連線指令，並可修改預算和重複偵測時間範圍。儀表板每秒讀取閘道本機的 `GET /kestrel/status`，顯示各任務的預算進度條、上游連通性、p50/p99 延遲，以及最近請求（被攔下的標紅並顯示原因）。亮暗主題和介面語言跟隨系統（支援八種語言，可在頂欄手動切換）。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/app-dashboard-zh-dark.png" />
+  <img src="docs/screenshots/app-dashboard-zh-light.png" alt="Kestrel 桌面版儀表板：上游可連線、p50 和 p99 延遲、三個任務預算進度條（其中一個已用滿），以及請求列表，兩條被攔下的請求標紅並顯示原因。" width="900" />
+</picture>
+
+[Desktop workflow](.github/workflows/desktop.yml) 會建置 macOS arm64（`.dmg`）、Windows x64（`.msi` 和安裝 `.exe`）、Linux x64（`.AppImage` 和 `.deb`），作為 workflow artifacts 提供。目前還沒有釋出到 Release，也沒有簽名，macOS Gatekeeper 和 Windows SmartScreen 會給出警告。本地建置：
+
+```sh
+cargo build --release --locked
+mkdir -p app/src-tauri/binaries
+cp target/release/kestrel "app/src-tauri/binaries/kestrel-$(rustc -vV | sed -n 's/host: //p')"
+cd app && npm ci && npx tauri build
+```
+
+`npm test`（vitest）和 `npm run screenshots`（無介面 Chrome，接 mock 狀態資料）不開啟視窗即可測試介面；`app/src-tauri` 下的 `cargo test` 會驅動真實執行檔完成 init、啟動、讀取狀態、停止。
+
+### 狀態介面
+
+`GET /kestrel/status` 只回應來自回送位址且 `Host` 為本機的請求（其他請求返回 `403`，也能擋住 DNS rebinding 網頁）。返回欄位：`version`、`uptime_s`、`config`（監聽位址、上游和全部預算參數）、`upstream`（每 10 秒 TCP 探測一次的 `reachable`、`target`、`connect_ms`、`error`）、`latency`（已轉發請求的 `samples`、`p50_ms`、`p99_ms`）、`tasks`（按任務識別碼列出 `requests` 和 `input_bytes` 的 `used` / `limit` / `remaining`，以及 `output_bytes` 和 `model_tokens`）、`recent_requests`（最近 200 條：`method`、不含查詢字串的 `path`、`status`、`duration_ms`、`blocked`、`reason`、`task`）。不包含任何 API key、請求本文、查詢字串或模型文字。
+
+## 最小命令
+
+```sh
+kestrel init --upstream http://127.0.0.1:8080   # 寫入 ~/.config/kestrel/kestrel.env 和 Codex、OpenCode 設定
+kestrel serve                                   # 監聽 http://127.0.0.1:8787
+```
+
+把用戶端的 base URL 指向 `http://127.0.0.1:8787`（Codex 和 OpenCode 用 `http://127.0.0.1:8787/v1`）。三種用戶端的具體設定見 [連接用戶端](#clients)。上游網址不要帶 `/v1`，用戶端路徑和查詢字串會接在上游基底網址之後。
+
+<a id="clients"></a>
+
+## 連接用戶端
+
+金鑰由用戶端管理。Claude Code 使用 Anthropic API，Codex 和 OpenCode 使用 OpenAI API。若要直連兩家服務商，需另開一個執行個體，例如 `kestrel serve --listen 127.0.0.1:8788 --upstream https://api.openai.com`，並將對應用戶端的連接埠改為 8788。若上游同時支援兩種 API，只需一個執行個體。
+
+**Claude Code** (Anthropic Messages API, `x-api-key`)
+
+```sh
+export ANTHROPIC_BASE_URL=http://127.0.0.1:8787
+export ANTHROPIC_API_KEY=sk-ant-...        # sent as x-api-key
+claude
+```
+
+**Codex** (OpenAI Responses API, `Authorization: Bearer`)
+
+將 `kestrel init` 生成的設定複製到 Codex 目錄。
+
+```sh
+cp ~/.config/kestrel/codex.config.toml "${CODEX_HOME:-$HOME/.codex}/kestrel.config.toml"
+export OPENAI_API_KEY=sk-...
+codex --profile kestrel
+```
+
+`codex.config.toml` 的內容如下。
+
+```toml
+model = "gpt-5.5"
+model_provider = "kestrel"
+
+[model_providers.kestrel]
+name = "Kestrel"
+base_url = "http://127.0.0.1:8787/v1"
+env_key = "OPENAI_API_KEY"
+wire_api = "responses"
+```
+
+**OpenCode** (OpenAI Chat Completions, `Authorization: Bearer`)
+
+```sh
+export OPENAI_API_KEY=sk-...
+OPENCODE_CONFIG=~/.config/kestrel/opencode.json opencode
+```
+
+也可以把以下 `provider.kestrel` 合併到專案的 `opencode.json`。
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "kestrel": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Kestrel",
+      "options": { "baseURL": "http://127.0.0.1:8787/v1", "apiKey": "{env:OPENAI_API_KEY}" },
+      "models": { "gpt-5.5": { "name": "gpt-5.5" } }
+    }
+  },
+  "model": "kestrel/gpt-5.5"
+}
+```
+
+透過 `kestrel init --model <name>` 為 Codex 和 OpenCode 選擇上游支援的模型。2026-12-22 已用 Claude Code 2.1.332、codex-cli 0.179.0、opencode 1.19.6 分別透過本地 mock 完成含工具呼叫的流式對話，見 [請求回放](tests/clients.rs)。
+
+| 用戶端 | 設定任務請求頭 |
+| --- | --- |
+| Claude Code | `export ANTHROPIC_CUSTOM_HEADERS='X-Kestrel-Task-Id: refactor-42'` |
+| Codex | `[model_providers.kestrel]`: `http_headers = { "X-Kestrel-Task-Id" = "refactor-42" }` |
+| OpenCode | `provider.kestrel.options`: `"headers": { "X-Kestrel-Task-Id": "refactor-42" }` |
+
+## 設定示例
+
+參數優先順序為 CLI 參數、`KESTREL_*` 環境變數、設定檔（`$KESTREL_CONFIG`，預設 `~/.config/kestrel/kestrel.env`）：
+
+```sh
+export KESTREL_UPSTREAM=http://127.0.0.1:8080
+export KESTREL_LISTEN=127.0.0.1:8787
+export KESTREL_MAX_TASK_REQUESTS=16
+export KESTREL_DUPLICATE_WINDOW_MS=2000
+kestrel serve
+```
+
+| CLI 參數 | 環境變數 | 預設值 |
+| --- | --- | --- |
+| `--listen` | `KESTREL_LISTEN` | `127.0.0.1:8787` |
+| `--upstream` | `KESTREL_UPSTREAM` | 必填 |
+| `--max-request-bytes` | `KESTREL_MAX_REQUEST_BYTES` | 1,048,576 |
+| `--max-task-requests` | `KESTREL_MAX_TASK_REQUESTS` | 32 |
+| `--max-task-input-bytes` | `KESTREL_MAX_TASK_INPUT_BYTES` | 8,388,608 |
+| `--duplicate-window-ms` | `KESTREL_DUPLICATE_WINDOW_MS` | 2,000（0 表示關閉） |
+| `--max-identical-requests` | `KESTREL_MAX_IDENTICAL_REQUESTS` | 3 |
+| `--max-attempts` | `KESTREL_MAX_ATTEMPTS` | 1 |
+| `--retries` | `KESTREL_RETRIES` | 0 |
+
+任務級預算需要請求帶上 `X-Kestrel-Task-Id`。識別碼由 1 到 64 個 ASCII 字母、數字、點、連字元或下劃線組成，無效識別碼返回 400。
+
+```sh
+curl -s http://127.0.0.1:8787/v1/chat/completions \
+  -H "Authorization: Bearer $YOUR_KEY" \
+  -H "X-Kestrel-Task-Id: refactor-42" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"local","messages":[{"role":"user","content":"hi"}]}'
+```
+
+## 預設本機繫結
+
+預設監聽 `127.0.0.1:8787`，只接受本機連線。埠被佔用時會提示改用 `--listen`；傳 `--listen 127.0.0.1:0` 可讓系統分配埠。如需監聽其他地址，必須顯式設定 `--listen`。閘道本身沒有身分驗證，繫結到非回送位址前請自行評估風險。
+
+## 隱私邊界
+
+- Kestrel 不讀取金鑰檔案。`Authorization` 或 `x-api-key` 由用戶端請求頭傳入，並原樣轉發給上游。
+- stderr 日誌只記錄時間、路徑、狀態碼、估算位元組、嘗試次數、錯誤原因和回應用量，不記錄查詢字串、請求本文、`Authorization`、`x-api-key`、原始任務識別碼和模型文字。
+- 任務與用戶端認證資訊（`Authorization` 和 `x-api-key`）繫結隔離，回應統計用程序內編號關聯任務。
+- 閘道只向 `--upstream` 指定的地址發請求，沒有遙測，也沒有其他外部連線。
+
+## 行為說明
+
+- **單請求預算**：按請求本文位元組計量。正常轉發的回應帶 `x-kestrel-estimate-bytes` 和 `x-kestrel-limit-bytes`。超限返回 400 和 `x-should-retry: false`，錯誤 JSON 含可讀的 `error.message`（說明該調哪個參數）以及 `reason`、`estimate`、`limit` 和 `unit`。返回 400 而不是 429，是因為 Claude Code、Codex 和 OpenCode 會把 429 當作上游限流反覆重試或隱藏原因。沒有 Content-Length 時，拒絕回應裡的位元組估算是已知下界。
+- **任務預算**：同一任務的併發請求共用累計請求次數和請求本文位元組額度。額度在連線上游前扣除，連線失敗後不退回。被預算或重複檢測拒絕的請求不計入額度。超限時 `reason` 為 `task_requests_exceeded` 或 `task_input_bytes_exceeded`。
+- **重複阻斷**：摘要由方法、路徑與查詢字串、用戶端認證資訊（`Authorization` 和 `x-api-key`）、任務身份和原始請求本文組成。視窗從首次收到該摘要時起算，達到 `--max-identical-requests` 後返回 400（`duplicate_request`）。最多跟蹤 4096 個活躍摘要，容量用盡時返回 `duplicate_tracker_capacity`。
+- **重試**：只有上游連線失敗會重試，次數同時受 `--max-attempts` 和 `1 + --retries` 約束，耗盡後返回帶計數的 502。上游的 HTTP 錯誤碼和回應體原樣轉發。
+- **SSE 保護**：逐事件轉發，保留原始位元組順序。如果某個 choice 以 `tool_calls` 結束但沒有可用的工具增量，閘道會丟棄該結束事件，並以回應體錯誤中斷連線（`empty_tool_calls`）。上游中途斷開也會以回應體錯誤傳給用戶端。串流開始後不再重試。
+- **用量統計**：stderr 的 `response_usage` 事件記錄寫出的回應體位元組數、回應是否完整、上游報告的 token，以及任務累計值。缺失欄位記為 `null`。輸出位元組和 token 只做統計，不參與額度判斷。
+
+## 當前限制
+
+- 所有狀態只存在程序記憶體中，重啟即清零。最多接納 4096 個任務。
+- 預算單位是請求本文位元組，不是 token，也不是金額。
+- JSON 用量解析最多檢查 1 MiB 未壓縮回應體。SSE 要求未壓縮，且單一事件不超過 1 MiB，壓縮的 SSE 會返回 `unsupported_sse_encoding`。
+- 命令列閘道可獨立執行，任務狀態不持久化、沒有多上游路由或負載均衡，也不自帶身分驗證。
+- 不是 Magpie 的完整替代品。
+
+<a id="help"></a>
+
+## 故障排查
+
+| stderr / HTTP | 原因和處理方法 |
+| --- | --- |
+| `kestrel: no upstream configured. Run kestrel init --upstream <URL> ...` | 未指定上游。執行 `kestrel init --upstream <URL>` 或設定 `KESTREL_UPSTREAM`。 |
+| `kestrel: 127.0.0.1:8787 is already in use, probably by another kestrel ...` | 連接埠被佔用。停止其他程序，或使用 `--listen 127.0.0.1:<port>` 並更新用戶端地址。 |
+| `drop the trailing /v1: clients already send /v1/... paths` | 刪除上游地址末尾的 `/v1`。 |
+| stderr `upstream_unreachable` at start; client shows `502 Kestrel: could not connect to the upstream ...` | 啟動上游或修正 `--upstream`，需要重試時使用 `--retries 2 --max-attempts 3`。 |
+| `400 Kestrel: request body is N bytes, over the per-request limit of 1048576 ...` | 壓縮會話或調高 `--max-request-bytes`（最高 64 MiB）。Claude Code 首輪就約 90 KB。 |
+| `400 Kestrel: this task already used its 32 requests ...` / `... over its limit of ...` | 更換 `X-Kestrel-Task-Id`，或調高 `--max-task-requests` / `--max-task-input-bytes`。 |
+| `400 Kestrel: identical request #4 inside the duplicate window ...` | 2 秒內提交了 4 次相同請求。檢查重試迴圈，調高 `--max-identical-requests` 或用 `--duplicate-window-ms 0` 關閉檢測。 |
+| `400 Kestrel: X-Kestrel-Task-Id must be sent once, as 1-64 characters ...` | 檢查任務識別碼是否合法，確保請求頭只傳送一次。 |
+
+<a id="performance"></a>
+
+## 閘道額外負擔
+
+在 Apple M5（10 核）、macOS 26.5 上，用 release 建置對本程序內立即回應的 mock 上游實測，每個請求帶 4 KiB 請求本文和 `x-api-key`。流式回覆是 22 個逐塊傳送的 Anthropic 風格 SSE 事件。“直連”指同一用戶端不經 Kestrel 直接請求 mock，取三次執行的中位數：
+
+| 場景 | 直連 p50 | 經 Kestrel p50 | 直連 p99 | 經 Kestrel p99 | 直連吞吐 | 經 Kestrel 吞吐 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 非流式 JSON | 35 µs | 87 µs（+51 µs） | 67 µs | 108 µs（+41 µs） | 39,300 req/s | 15,300 req/s |
+| 流式 SSE | 201 µs | 285 µs（+82 µs） | 258 µs | 329 µs（+69 µs） | 23,000 req/s | 7,400 req/s |
+
+延遲是 200 次預熱後的 2,000 次序列請求，使用預設參數。吞吐是 32 個併發連線持續 5 秒，並設 `--duplicate-window-ms 0`，因為預設的重複追蹤器在 2 秒視窗內最多記錄 4,096 個不同請求本文，每秒新請求超過約 2,000 個時會返回 `duplicate_tracker_capacity`。Kestrel 常駐記憶體空閒時 3.6 MiB，壓測後 5.8 MiB。
+
+復現：
+
+```sh
+cargo build --release --locked
+cargo run --release --locked --example overhead -- target/release/kestrel
+```
+
+## 測試
+
+```sh
+cargo test --offline --locked
+```
+
+`tests/gateway.rs` 中的整合測試只連線本機 mock 上游。依賴下載後，測試不需要網際網路或模型。
+
+## 官網
+
+靜態官網在 [`site/`](site/index.html)，使用內嵌 CSS 和[本地語言包](site/languages.js)，不載入外部字型或第三方腳本。[Pages workflow](.github/workflows/pages.yml) 會連同 logo、favicon、hero、終端機示範、桌面端截圖和 [`assets/social-preview.png`](assets/social-preview.png) 一起釋出。
+
+品牌資產在 [`assets/`](assets)：手寫的 `logo.svg`、`logo-mark.svg`、`hero.svg`、`hero-dark.svg` 和 `social-preview.svg`，以及匯出的 PNG 和 `favicon.ico`。重新生成：`python3 scripts/brand/hero.py`、`sh scripts/brand/export.sh`（無介面 Chrome）、`python3 -I scripts/brand/demo.py target/release/kestrel assets/demo.svg`。
