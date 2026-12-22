@@ -119,7 +119,7 @@ impl Health {
                     "{}",
                     json!({
                         "event": "upstream_unreachable",
-                        "upstream": upstream.as_str(),
+                        "upstream": upstream.origin().ascii_serialization(),
                         "message": format!(
                             "cannot reach {} ({}). Check --upstream or the configured route.",
                             probe["target"].as_str().unwrap_or_default(),
@@ -222,6 +222,7 @@ pub async fn handler(
         "pid":std::process::id(),
         "upstreams":upstreams,
         "current_upstream":history.current,
+        "gate": state.gate.as_ref().map(|rx|rx.borrow().mode),
         "failover_count":history.count,
         "failovers":history.events,
         "version": env!("CARGO_PKG_VERSION"),

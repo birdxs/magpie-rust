@@ -93,9 +93,11 @@ impl History {
 pub async fn classify(mut response: Response) -> (Response, Option<&'static str>) {
     let reason = match response.status().as_u16() {
         429 => Some("http_429"),
+        500 => Some("http_500"),
         502 => Some("http_502"),
         503 => Some("http_503"),
         504 => Some("http_504"),
+        501 | 505..=599 => Some("http_5xx"),
         422 | 402 => None,
         _ => return (response, None),
     };

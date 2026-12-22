@@ -1,0 +1,37 @@
+name: Companion
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 -B -m unittest discover -s mobile
+      - working-directory: app
+        run: |
+          npm ci --no-audit --no-fund
+          CHROME="$(command -v google-chrome)" node tests/mobile.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kestrel-pwa
+          path: |
+            mobile/web
+            mobile/companion.py
+            mobile/requirements.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install pinned Android SDK and build tools
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
+      - run: bash mobile/android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kestrel-android-companion
+          path: mobile/android/kestrel-debug.apk
+          if-no-files-found: error

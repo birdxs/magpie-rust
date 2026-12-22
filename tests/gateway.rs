@@ -153,6 +153,10 @@ async fn mock(request: Request) -> Response {
         "/prefix/usage-json" => {
             ([(header::CONTENT_TYPE, "application/json")], USAGE_JSON).into_response()
         }
+        "/prefix/live" => sse(Body::from_stream(async_stream::stream! {
+            yield Ok::<_,std::io::Error>(Bytes::from_static(b"data: {}\n\n"));
+            std::future::pending::<()>().await;
+        })),
         "/prefix/usage-sse" => sse(Body::from(USAGE_SSE)),
         "/prefix/sse" => {
             let chunks = SSE_FIRST
@@ -1087,6 +1091,7 @@ async fn routes_only_retry_real_pre_stream_failures() {
             &format!("{base}/oa"),
             "--anthropic-upstream",
             &format!("{base}/ant"),
+            "--shared-idempotency",
             "--fallback",
             &format!("{base}/backup,{base}/last"),
         ],
@@ -1130,6 +1135,53 @@ async fn routes_only_retry_real_pre_stream_failures() {
         .json()
         .await
         .unwrap();
+    assert_eq!(
+        http.post(gateway.url("/503"))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        503
+    );
+    assert_eq!(
+        http.post(gateway.url("/503"))
+            .header("idempotency-key", "unique")
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        200
+    );
+    // A key alone cannot promise deduplication across independent servers.
+    let independent = Gateway::start_with(
+        &format!("{base}/prefix"),
+        &["--fallback", &format!("{base}/last")],
+    )
+    .await;
+    for (path, expected) in [("/quota", 422), ("/429", 429), ("/503", 503)] {
+        let result = http
+            .post(independent.url(path))
+            .header("idempotency-key", "key")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(result.status(), expected);
+        let result = http
+            .post(gateway.url(path))
+            .header("idempotency-key", "")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(result.status(), expected);
+        let result = http
+            .post(gateway.url(path))
+            .body("separate operation")
+            .header("idempotency-key", format!("key-{path}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(result.text().await.unwrap(), format!("/last{path}"));
+    }
     assert_eq!(state["failover_count"], 10);
     assert_eq!(state["failovers"][0]["reason"], "quota_exhausted");
     assert_eq!(state["upstreams"].as_array().unwrap().len(), 5);
@@ -1166,4 +1218,157 @@ fn reversible_client_overrides_protect_unrelated_changes() {
     }
     assert_eq!(std::fs::read_to_string(&p).unwrap(), raw);
     assert!(!home.join(".codex/config.toml").exists());
+}
+
+#[tokio::test]
+async fn bridge_maps_tools_usage_stream_and_errors() {
+    let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", server.local_addr().unwrap());
+    async fn chat(r: Request) -> Response {
+        assert_eq!(r.uri().path(), "/oa/v1/chat/completions");
+        assert_eq!(r.headers()["authorization"], "Bearer test");
+        assert!(!r.headers().contains_key("x-api-key"));
+        let req: Value =
+            serde_json::from_slice(&to_bytes(r.into_body(), 10000).await.unwrap()).unwrap();
+        assert_eq!(req["tools"][0]["function"]["name"], "get");
+        assert_eq!(req["messages"][0]["role"], "system");
+        assert_eq!(req["messages"][2]["tool_calls"][0]["id"], "a");
+        assert_eq!(req["messages"][2]["tool_calls"][1]["id"], "a2");
+        assert_eq!(req["messages"][3]["role"], "tool");
+        assert_eq!(req["messages"][4]["tool_call_id"], "a2");
+        if req["model"] == "error" {
+            return (StatusCode::UNAUTHORIZED, "sensitive").into_response();
+        }
+        if req["stream"] == true {
+            assert_eq!(req["stream_options"]["include_usage"], true);
+            let mut data = String::new();
+            for d in [
+                json!({"content":"hi"}),
+                json!({"tool_calls":[
+                    {"index":0,"id":"b","function":{"name":"get","arguments":"{"}},
+                    {"index":1,"id":"c","function":{"name":"get","arguments":"{\"n\":"}}
+                ]}),
+                json!({"tool_calls":[{"index":1,"function":{"arguments":"2}"}}]}),
+                json!({"tool_calls":[{"index":0,"function":{"arguments":"}"}}]}),
+            ] {
+                data += &format!(
+                    "data: {}\n\n",
+                    json!({"id":"i","model":"m","choices":[{"delta":d}]})
+                );
+            }
+            data += "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2}}\n\ndata: [DONE]\n\n";
+            return ([(header::CONTENT_TYPE, "text/event-stream")], data).into_response();
+        }
+        Json(json!({"id":"i","model":"m","usage":{"prompt_tokens":3,"completion_tokens":2},"choices":[{"finish_reason":"tool_calls","message":{"tool_calls":[{"id":"b","function":{"name":"get","arguments":"{}"}}]}}]})).into_response()
+    }
+    let app = Router::new().fallback(chat);
+    let task = tokio::spawn(async move { axum::serve(server, app).await.unwrap() });
+    let gateway = Gateway::start_with(&base, &["--openai-upstream", &format!("{base}/oa")]).await;
+    for (model, stream) in [("m", false), ("m", true), ("error", false)] {
+        let request = json!({
+            "system":"help","model":model,"stream":stream,"max_tokens":10,
+            "tools":[{"name":"get","input_schema":{"type":"object"}}],
+            "messages":[
+                {"role":"user","content":"hi"},
+                {"role":"assistant","content":[
+                    {"type":"tool_use","id":"a","name":"get","input":{}},
+                    {"type":"tool_use","id":"a2","name":"get","input":{}}
+                ]},
+                {"role":"user","content":[
+                    {"type":"tool_result","tool_use_id":"a","content":"ok"},
+                    {"type":"tool_result","tool_use_id":"a2","content":"done"}
+                ]}
+            ]
+        });
+        let response = client()
+            .post(gateway.url("/bridge/v1/messages"))
+            .header("x-api-key", "test")
+            .json(&request)
+            .send()
+            .await
+            .unwrap();
+        if model == "error" {
+            assert_eq!(response.status(), 401);
+            let text = response.text().await.unwrap();
+            assert!(!text.contains("sensitive"));
+            assert!(text.contains("authentication_error"));
+        } else if stream {
+            let text = response.text().await.unwrap();
+            let events: Vec<Value> = text
+                .lines()
+                .filter_map(|l| l.strip_prefix("data: "))
+                .map(|l| serde_json::from_str(l).unwrap())
+                .collect();
+            assert_eq!(
+                events
+                    .iter()
+                    .map(|v| v["type"].as_str().unwrap())
+                    .collect::<Vec<_>>(),
+                [
+                    "message_start",
+                    "content_block_start",
+                    "content_block_delta",
+                    "content_block_stop",
+                    "content_block_start",
+                    "content_block_delta",
+                    "content_block_delta",
+                    "content_block_stop",
+                    "content_block_start",
+                    "content_block_delta",
+                    "content_block_delta",
+                    "content_block_stop",
+                    "message_delta",
+                    "message_stop"
+                ]
+            );
+            for (i, block) in events[4..12].chunks(4).enumerate() {
+                assert!(block.iter().all(|e| e["index"] == i + 1));
+                assert_eq!(block[0]["content_block"]["id"], ["b", "c"][i]);
+                let args: String = block[1..3]
+                    .iter()
+                    .map(|e| e["delta"]["partial_json"].as_str().unwrap())
+                    .collect();
+                assert_eq!(args, ["{}", r#"{"n":2}"#][i]);
+            }
+            assert_eq!(events[12]["delta"]["stop_reason"], "tool_use");
+            assert_eq!(
+                events[12]["usage"],
+                json!({"input_tokens":3,"output_tokens":2})
+            );
+        } else {
+            let v: Value = response.json().await.unwrap();
+            assert_eq!(v["usage"]["input_tokens"], 3);
+            assert_eq!(v["content"][0]["input"], json!({}));
+            assert_eq!(v["stop_reason"], "tool_use");
+        }
+    }
+    task.abort();
+}
+
+#[tokio::test]
+async fn private_gate_pauses_trips_and_recovers() {
+    let dir = tempfile::tempdir().unwrap();
+    let gate = dir.path().join("kestrel.gate");
+    let gateway = Gateway::start(&["--control-dir", dir.path().to_str().unwrap()]).await;
+    let http = client();
+    let request = || http.get(gateway.url("/usage-json")).send();
+    assert_eq!(request().await.unwrap().status(), 503);
+    for (mode, epoch, code) in [("active", 0, 200), ("paused", 0, 503), ("active", 0, 200)] {
+        std::fs::write(&gate, format!("{mode} {epoch}")).unwrap();
+        sleep(Duration::from_millis(250)).await;
+        assert_eq!(request().await.unwrap().status(), code);
+    }
+    let mut stream = http.get(gateway.url("/live")).send().await.unwrap();
+    assert!(stream.chunk().await.unwrap().is_some());
+    std::fs::write(&gate, "open 1").unwrap();
+    assert!(
+        timeout(Duration::from_secs(4), stream.chunk())
+            .await
+            .unwrap()
+            .is_err()
+    );
+    assert_eq!(request().await.unwrap().status(), 503);
+    std::fs::write(&gate, "active 1").unwrap();
+    sleep(Duration::from_millis(250)).await;
+    assert_eq!(request().await.unwrap().status(), 200);
 }

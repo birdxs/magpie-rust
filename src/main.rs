@@ -1,5 +1,7 @@
 mod background;
+mod bridge;
 mod clients;
+mod gate;
 mod paths;
 mod routes;
 mod setup;
@@ -120,6 +122,12 @@ struct Config {
     /// Identical requests allowed inside the duplicate window.
     #[arg(long, env = "KESTREL_MAX_IDENTICAL_REQUESTS", default_value_t = 3, value_parser = clap::value_parser!(u32).range(1..))]
     max_identical_requests: u32,
+    /// Private directory shared with the optional companion. Missing gate file blocks requests.
+    #[arg(long)]
+    control_dir: Option<std::path::PathBuf>,
+    /// Allow keyed writes to fail over only when every target shares deduplication.
+    #[arg(long, env = "KESTREL_SHARED_IDEMPOTENCY")]
+    shared_idempotency: bool,
     /// Upper bound on connection attempts per request.
     #[arg(long, env = "KESTREL_MAX_ATTEMPTS", default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=10))]
     max_attempts: u32,
@@ -152,6 +160,7 @@ fn upstream_url(input: &str) -> Result<Url, String> {
 }
 
 struct Gateway {
+    gate: Option<tokio::sync::watch::Receiver<gate::Gate>>,
     config: Config,
     listen: SocketAddr,
     started: Instant,
@@ -318,6 +327,7 @@ async fn serve(
         .build()?;
     let address = listener.local_addr()?;
     let state = Arc::new(Gateway {
+        gate: config.control_dir.as_deref().map(gate::watch),
         health: config
             .targets(None)
             .iter()
@@ -337,11 +347,11 @@ async fn serve(
         json!({
             "event": "listening",
             "address": address,
-            "upstream": state.config.upstream.as_str(),
+            "upstream": state.config.upstream.origin().ascii_serialization(),
             "config_file": config_file,
             "message": format!(
                 "Kestrel is forwarding http://{address} to {}. Point clients at http://{address}.",
-                state.config.upstream.as_str().trim_end_matches('/')
+                state.config.upstream.origin().ascii_serialization().trim_end_matches('/')
             ),
         })
     );
@@ -362,6 +372,16 @@ async fn serve(
     Ok(())
 }
 
+fn public_path(path: &str) -> &str {
+    match path {
+        "/v1/messages"
+        | "/bridge/v1/messages"
+        | "/v1/chat/completions"
+        | "/v1/responses"
+        | "/v1/models" => path,
+        _ => "/other",
+    }
+}
 fn log(route: &str, status: StatusCode, estimate: u64, attempts: u32, reason: Option<&str>) {
     let time = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -371,7 +391,7 @@ fn log(route: &str, status: StatusCode, estimate: u64, attempts: u32, reason: Op
         json!({
             "event": "request",
             "time_unix_ms": time.as_millis(),
-            "route": route,
+            "route": public_path(route),
             "status": status.as_u16(),
             "estimate_bytes": estimate,
             "attempts": attempts,
@@ -479,12 +499,12 @@ fn static_reason(reason: &str) -> &'static str {
 async fn logged_proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response {
     let started = Instant::now();
     let method = request.method().as_str().to_owned();
-    let path = request.uri().path().to_owned();
+    let path = public_path(request.uri().path()).to_owned();
     let task = task::identify(request.headers())
         .ok()
         .flatten()
         .map(|(_, id)| id);
-    let response = proxy(State(Arc::clone(&state)), request).await;
+    let response = gate::forward(Arc::clone(&state), request).await;
     let reason = response
         .extensions()
         .get::<status::Rejected>()
@@ -672,9 +692,55 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
     headers.remove(header::CONTENT_LENGTH);
     // Inspect SSE as plain text even if the downstream accepts compression.
     headers.insert(header::ACCEPT_ENCODING, "identity".parse().unwrap());
+    let translating = route == "/bridge/v1/messages";
+    let (body, streaming) = if translating {
+        if parts.method != Method::POST || parts.uri.query().is_some() {
+            return bridge::error(REJECTED);
+        }
+        let Some(converted) = bridge::request(&body) else {
+            return bridge::error(REJECTED);
+        };
+        let auth = headers.get(header::AUTHORIZATION).cloned();
+        let key = headers.get("x-api-key").cloned();
+        let idem = headers.get("idempotency-key").cloned();
+        headers.clear();
+        headers.insert(header::CONTENT_TYPE, "application/json".parse().unwrap());
+        headers.insert(header::ACCEPT_ENCODING, "identity".parse().unwrap());
+        if let Some(a) = auth {
+            headers.insert(header::AUTHORIZATION, a);
+        } else if let Some(k) = key {
+            let Some(a) = k
+                .to_str()
+                .ok()
+                .and_then(|v| format!("Bearer {v}").parse().ok())
+            else {
+                return bridge::error(REJECTED);
+            };
+            headers.insert(header::AUTHORIZATION, a);
+        }
+        if let Some(i) = idem {
+            headers.insert("idempotency-key", i);
+        }
+        converted
+    } else {
+        (body, false)
+    };
+    let path = if translating {
+        "/v1/chat/completions"
+    } else {
+        path
+    };
+    let replay = matches!(parts.method, Method::GET | Method::HEAD)
+        || state.config.shared_idempotency
+            && headers
+                .get("idempotency-key")
+                .and_then(|v| v.to_str().ok())
+                .is_some_and(|v| !v.trim().is_empty());
     let attempt_limit = state.config.max_attempts.min(state.config.retries + 1);
     let mut attempts = 0;
-    let targets = state.config.targets(Some(route));
+    let targets = state
+        .config
+        .targets(Some(if translating { path } else { route }));
     let mut index = 0;
     let mut local_attempts = 0;
     let upstream = loop {
@@ -691,10 +757,10 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
             .headers(headers.clone())
             .body(body.clone())
             .send();
-        let sent = if let Some(next) = next {
-            match tokio::time::timeout(Duration::from_secs(120), request).await {
-                Ok(result) => result,
-                Err(_) => {
+        let sent = match tokio::time::timeout(Duration::from_secs(120), request).await {
+            Ok(result) => result,
+            Err(_) => {
+                if let Some(next) = next.filter(|_| replay) {
                     state
                         .history
                         .lock()
@@ -704,13 +770,28 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
                     local_attempts = 0;
                     continue;
                 }
+                log(
+                    route,
+                    StatusCode::GATEWAY_TIMEOUT,
+                    estimate,
+                    attempts,
+                    Some("header_timeout"),
+                );
+                if translating {
+                    return bridge::error(StatusCode::GATEWAY_TIMEOUT);
+                }
+                return failure(
+                    StatusCode::GATEWAY_TIMEOUT,
+                    "upstream_request_failed",
+                    attempts.into(),
+                    attempts.into(),
+                    "attempts",
+                );
             }
-        } else {
-            request.await
         };
         match sent {
             Ok(response) => {
-                let (response, reason) = if next.is_some() {
+                let (response, reason) = if replay && next.is_some() {
                     routes::classify(response).await
                 } else {
                     (response, None)
@@ -727,7 +808,7 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
             Err(err) if err.is_connect() && local_attempts < attempt_limit => continue,
             Err(err) => {
                 if let Some(next) = next
-                    && (err.is_connect() || err.is_timeout())
+                    && (err.is_connect() || (replay && err.is_timeout()))
                 {
                     state.history.lock().unwrap().change(
                         target,
@@ -757,6 +838,9 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
                     attempts,
                     Some(reason),
                 );
+                if translating {
+                    return bridge::error(StatusCode::BAD_GATEWAY);
+                }
                 return failure(
                     StatusCode::BAD_GATEWAY,
                     reason,
@@ -799,13 +883,43 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
             "bytes",
         );
     }
-    let mut headers = end_to_end(upstream.headers());
-    log(route, status, estimate, attempts, None);
+    if translating && (status != StatusCode::OK || !identity || streaming != is_sse) {
+        let code = if status.is_client_error() || status.is_server_error() {
+            status
+        } else {
+            StatusCode::BAD_GATEWAY
+        };
+        log(
+            route,
+            code,
+            estimate,
+            attempts,
+            Some("bridge_upstream_error"),
+        );
+        return bridge::error(code);
+    }
+    let mut headers = if translating {
+        let mut h = HeaderMap::new();
+        h.insert(
+            header::CONTENT_TYPE,
+            if is_sse {
+                "text/event-stream"
+            } else {
+                "application/json"
+            }
+            .parse()
+            .unwrap(),
+        );
+        h
+    } else {
+        end_to_end(upstream.headers())
+    };
+
     let no_body = parts.method == Method::HEAD
         || matches!(status, StatusCode::NO_CONTENT | StatusCode::NOT_MODIFIED);
     let expected_bytes = if no_body {
         Some(0)
-    } else if is_sse {
+    } else if is_sse || translating {
         None
     } else {
         upstream.content_length()
@@ -817,15 +931,33 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
         status,
         ticket.map(|ticket| (Arc::clone(&state.tasks), ticket)),
         expected_bytes,
-        inspect_json,
+        inspect_json || (translating && !is_sse),
     );
-    let route = route.to_owned();
+    let original_route = route;
+    let route = public_path(route).to_owned();
     let report_error = move |reason| log(&route, status, estimate, attempts, Some(reason));
     let body = if is_sse && !no_body {
         // Invalid SSE terminates the response body after the original status and headers.
         headers.remove(header::CONTENT_LENGTH);
+        let events = sse::validated(upstream.bytes_stream(), report_error);
+        if translating {
+            response_stream(bridge::stream(events), report)
+        } else {
+            response_stream(events, report)
+        }
+    } else if translating {
+        let Some(bytes) = bridge::json_body(upstream).await else {
+            log(
+                original_route,
+                StatusCode::BAD_GATEWAY,
+                estimate,
+                attempts,
+                Some("invalid_chat_json"),
+            );
+            return bridge::error(StatusCode::BAD_GATEWAY);
+        };
         response_stream(
-            sse::validated(upstream.bytes_stream(), report_error),
+            futures_util::stream::iter([Ok::<_, std::io::Error>(usage::Chunk::from(bytes))]),
             report,
         )
     } else {
@@ -839,6 +971,7 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
             report,
         )
     };
+    log(original_route, status, estimate, attempts, None);
     for name in ["x-kestrel-task-requests", "x-kestrel-task-input-bytes"] {
         headers.remove(name);
     }
