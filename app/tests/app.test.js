@@ -22,10 +22,12 @@ async function mount(mock, languages = ["en-US"]) {
 }
 
 describe("i18n", () => {
-  it("uses Simplified Chinese for any zh system language, English otherwise", () => {
+  it("matches the first supported language and Chinese script", () => {
     expect(systemLocale(["zh-CN"])).toBe("zh-CN");
     expect(systemLocale(["zh-Hans-CN", "en"])).toBe("zh-CN");
-    expect(systemLocale(["fr-FR", "en-US"])).toBe("en");
+    expect(systemLocale(["fr-FR", "en-US"])).toBe("fr");
+    expect(systemLocale(["zh-Hant-HK"])).toBe("zh-TW");
+    expect(systemLocale(["it", "ja-JP"])).toBe("ja");
     expect(systemLocale([])).toBe("en");
   });
   it("prefers a saved choice over the system language", () => {
@@ -33,8 +35,16 @@ describe("i18n", () => {
     storage.setItem("kestrel.locale", "zh-CN");
     expect(initialLocale(storage, ["en-US"])).toBe("zh-CN");
   });
-  it("has the same keys in both languages", () => {
-    expect(Object.keys(messages["zh-CN"]).sort()).toEqual(Object.keys(messages.en).sort());
+  it("provides complete translations and matching placeholders in all eight languages", () => {
+    expect(Object.keys(messages)).toEqual(["en", "zh-CN", "zh-TW", "ja", "ko", "es", "de", "fr"]);
+    const placeholders = text => (text.match(/[{][^}]+[}]/g) ?? []).sort();
+    for (const bundle of Object.values(messages)) {
+      expect(Object.keys(bundle).sort()).toEqual(Object.keys(messages.en).sort());
+      for (const [key, text] of Object.entries(bundle)) {
+        expect(text.trim()).not.toBe("");
+        expect(placeholders(text)).toEqual(placeholders(messages.en[key]));
+      }
+    }
   });
   it("fills placeholders", () => {
     expect(translate("en", "running", { address: "127.0.0.1:8787" })).toBe("Running on 127.0.0.1:8787");
@@ -113,6 +123,24 @@ describe("app", () => {
     select.dispatchEvent(new Event("change", { bubbles: true }));
     expect(zh.root.textContent).toContain("Task budgets");
     expect(document.documentElement.lang).toBe("en");
+  });
+
+  it.each(Object.keys(messages))("renders every screen and errors in %s", async (locale) => {
+    const strings = messages[locale];
+    const setup = await mount(firstRunMock, [locale]);
+    expect(setup.root.textContent).toContain(strings.wizardIntro);
+    const { root, app } = await mount(runningMock, [locale]);
+    expect(root.querySelectorAll('[data-action="locale"] option')).toHaveLength(8);
+    expect(document.documentElement.lang).toBe(locale);
+    expect(root.textContent).toContain(strings.tasks);
+    expect(root.textContent).toContain(strings.reachable);
+    root.querySelector('[data-tab="setup"]').click();
+    expect(root.textContent).toContain(strings.connectIntro);
+    root.querySelector('[data-tab="settings"]').click();
+    expect(root.textContent).toContain(strings.duplicateWindowMs);
+    app.notice = { kind: "error", text: "Kestrel Desktop only listens on 127.0.0.1 or ::1" };
+    app.render();
+    expect(root.querySelector(".notice").textContent).toContain(strings.loopbackOnly);
   });
 
   it("saves settings", async () => {

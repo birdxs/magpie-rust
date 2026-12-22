@@ -1,6 +1,6 @@
 import { createBridge } from "./bridge.js";
 import { bytes, clock, ms, percent, uptime } from "./format.js";
-import { LOCALES, initialLocale, saveLocale, translate } from "./i18n.js";
+import { LOCALES, languageNames, initialLocale, saveLocale, translate } from "./i18n.js";
 import { snippets } from "./snippets.js";
 
 const SETTINGS = [
@@ -30,6 +30,28 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
   };
   const t = (key, vars) => translate(app.locale, key, vars);
 
+  function errorText(value) {
+    const message = String(value);
+    if (message.startsWith("Kestrel Desktop only listens")) return t("loopbackOnly");
+    if (message.startsWith("kestrel did not report")) return t("startTimeout");
+    if (message.startsWith("kestrel exited with ")) return t("exited", { status: message.slice("kestrel exited with ".length) });
+    if (message.endsWith("is not an address like 127.0.0.1:8787")) return t("invalidAddress");
+    if (message === "timed out after 3 s") return t("timeout");
+    if (message.startsWith("cannot find a config directory")) return t("configPath");
+    if (message.includes("drop the trailing /v1:")) return t("removeVersion");
+    if (message.includes("is already in use, probably by another kestrel")) return t("addressBusy");
+    for (const [prefix, key] of Object.entries({
+      "cannot run ": "cannotRun",
+      "cannot read ": "readError",
+      "cannot write ": "writeError",
+      "status request failed: ": "statusError",
+      "bad status response: ": "invalidStatus",
+    })) {
+      if (message.startsWith(prefix)) return t(key, { detail: message.slice(prefix.length) });
+    }
+    return message;
+  }
+
   function header() {
     const g = app.gateway;
     const state = app.busy ? t("starting") : g.running ? t("running", { address: g.address }) : t("stopped");
@@ -43,7 +65,7 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
           <span class="pill ${g.running ? "ok" : "off"}" data-testid="gateway-state">${escape(state)}</span>
           <button class="primary" data-action="toggle" ${app.busy || !app.setup?.configured ? "disabled" : ""}>${g.running ? t("stop") : t("start")}</button>
           <label class="lang">${t("language")}
-            <select data-action="locale">${LOCALES.map((l) => `<option value="${l}" ${l === app.locale ? "selected" : ""}>${l === "en" ? "English" : "简体中文"}</option>`).join("")}</select>
+            <select data-action="locale">${LOCALES.map((l) => `<option value="${l}" ${l === app.locale ? "selected" : ""}>${languageNames[l]}</option>`).join("")}</select>
           </label>
         </div>
       </header>`;
@@ -92,7 +114,7 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
         <div class="tile" data-testid="upstream"><span class="label">${t("upstream")}</span>
           <strong class="${up.reachable === false ? "bad" : up.reachable ? "good" : ""}">${upText}</strong>
           <span class="muted mono">${escape(st.config.upstream)}</span>
-          <span class="muted">${up.reachable ? t("connectTime", { ms: up.connect_ms }) : escape(up.error ?? "")}</span></div>
+          <span class="muted">${up.reachable ? t("connectTime", { ms: up.connect_ms }) : escape(errorText(up.error ?? ""))}</span></div>
         <div class="tile" data-testid="latency"><span class="label">${t("latency")}</span>
           <strong>${lat.samples ? t("latencyValue", { p50: ms(lat.p50_ms), p99: ms(lat.p99_ms) }) : "–"}</strong>
           <span class="muted">${lat.samples ? `${lat.samples} ${t("requests")}` : t("noSamples")}</span></div>
@@ -136,8 +158,9 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
 
   function render() {
     document.documentElement.lang = app.locale;
+    document.title = t("appName");
     const body = !app.setup?.configured ? wizard() : app.tab === "setup" ? connect() : app.tab === "settings" ? settings() : dashboard();
-    const notice = app.notice ? `<div class="notice ${app.notice.kind}" role="status">${escape(app.notice.text)}</div>` : "";
+    const notice = app.notice ? `<div class="notice ${app.notice.kind}" role="status">${escape(app.notice.kind === "error" ? t("errorPrefix", { message: errorText(app.notice.text) }) : app.notice.text)}</div>` : "";
     root.innerHTML = `${header()}<main>${notice}${body}</main>`;
   }
 
@@ -145,9 +168,9 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
     try {
       app.gateway = await bridge.invoke("gateway_state");
       app.status = app.gateway.running ? await bridge.invoke("gateway_status") : null;
-      if (app.gateway.error) app.notice = { kind: "error", text: t("errorPrefix", { message: app.gateway.error }) };
+      if (app.gateway.error) app.notice = { kind: "error", text: app.gateway.error };
     } catch (err) {
-      app.notice = { kind: "error", text: t("errorPrefix", { message: err.message ?? err }) };
+      app.notice = { kind: "error", text: err.message ?? err };
     }
     render();
   }
@@ -164,9 +187,9 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
       render();
       try {
         app.gateway = await bridge.invoke(app.gateway.running ? "stop_gateway" : "start_gateway");
-        app.notice = app.gateway.error ? { kind: "error", text: t("errorPrefix", { message: app.gateway.error }) } : null;
+        app.notice = app.gateway.error ? { kind: "error", text: app.gateway.error } : null;
       } catch (err) {
-        app.notice = { kind: "error", text: t("errorPrefix", { message: err.message ?? err }) };
+        app.notice = { kind: "error", text: err.message ?? err };
       }
       app.busy = false;
       await refresh();
@@ -181,6 +204,7 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
     if (event.target.dataset.action === "locale") {
       app.locale = event.target.value;
       saveLocale(app.locale, storage);
+      if (app.notice?.kind === "ok") app.notice = null;
       render();
     }
   });
@@ -202,13 +226,17 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
         app.notice = { kind: "ok", text: t("restartToApply") };
       }
     } catch (err) {
-      app.notice = { kind: "error", text: t("errorPrefix", { message: err.message ?? err }) };
+      app.notice = { kind: "error", text: err.message ?? err };
     }
     render();
   });
 
   app.start = async () => {
-    app.setup = await bridge.invoke("load_setup");
+    try {
+      app.setup = await bridge.invoke("load_setup");
+    } catch (err) {
+      app.notice = { kind: "error", text: err.message ?? err };
+    }
     await refresh();
     if (pollMs) app.timer = setInterval(refresh, pollMs);
   };
