@@ -4,19 +4,21 @@
 
 # Kestrel
 
-[**v0.5.0**](docs/releases/v0.5.0.md) · Messages → Chat bridge, tray controls and a LAN companion with optional controls. Offline mode keeps the interface only.
+[Android · debug APK / PWA](https://github.com/wunianze666-netizen/kestrel/actions/workflows/mobile.yml?query=branch%3Av0.5.1)
 
-The optional `/bridge/v1/messages` adapter maps Messages to Chat. It streams the first tool and buffers later parallel tools until finish. The [native Android debug APK](https://github.com/wunianze666-netizen/kestrel/actions/runs/50990848074) opens offline. Paste the single-use QR link to pair. Enable controls explicitly on both the gateway and companion. Offline mode caches the interface only.
+[**v0.5.1**](docs/releases/v0.5.1.md) · Messages → Chat bridge, tray controls and a LAN companion with optional controls. Offline mode keeps the interface only.
+
+The optional `/bridge/v1/messages` adapter maps Messages to Chat. It streams the first tool and buffers later parallel tools until finish. The [native Android debug APK](https://github.com/wunianze666-netizen/kestrel/actions/workflows/mobile.yml?query=branch%3Av0.5.1) opens offline. Paste the single-use QR link to pair. Enable controls explicitly on both the gateway and companion. Offline mode caches the interface only.
 
 ### Hover → Route → Guard.
 
 **A lightweight Magpie alternative. Keep your model list in sync and connect in one reversible step.**
 
-**+61 µs** JSON p50 · **&lt;6 MiB RAM** (idle) · **3.90 MiB** macOS arm64
+**v0.5.0 mock · +61 µs** JSON p50 · **&lt;6 MiB RAM** (idle) · **3.90 MiB** macOS arm64
 
-[![Release](https://img.shields.io/badge/Release-v0.5.0-blue?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.0) [![CI](https://img.shields.io/github/actions/workflow/status/wunianze666-netizen/kestrel/ci.yml?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Binary](https://img.shields.io/badge/CLI-3.90_MiB-ca7439?style=for-the-badge)](docs/releases/v0.5.0.md) [![RAM](https://img.shields.io/badge/idle_RAM-3.8_MiB-287967?style=for-the-badge)](docs/releases/v0.5.0.md) [![Latency](https://img.shields.io/badge/p50-%2B61_µs-315c85?style=for-the-badge)](docs/releases/v0.5.0.md) [![License](https://img.shields.io/badge/license-MIT-596376?style=for-the-badge)](LICENSE)
+[![Release](https://img.shields.io/badge/Release-v0.5.1-blue?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1) [![CI](https://img.shields.io/github/actions/workflow/status/wunianze666-netizen/kestrel/ci.yml?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Binary](https://img.shields.io/badge/CLI-3.90_MiB-ca7439?style=for-the-badge)](docs/releases/v0.5.1.md) [![RAM](https://img.shields.io/badge/idle_RAM-3.8_MiB-287967?style=for-the-badge)](docs/releases/v0.5.1.md) [![Latency](https://img.shields.io/badge/p50-%2B61_µs-315c85?style=for-the-badge)](docs/releases/v0.5.1.md) [![License](https://img.shields.io/badge/license-MIT-596376?style=for-the-badge)](LICENSE)
 
-<h4><a href="https://wunianze666-netizen.github.io/kestrel/?lang=en">🌐 Official Website</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.0/kestrel-desktop-macos-arm64.dmg">🍎 Download Mac (.dmg)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.0/kestrel-desktop-windows-x64.msi">🪟 Download Windows (.msi)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.0/kestrel-desktop-linux-x64.AppImage">🐧 Download Linux</a> · <a href="https://github.com/wunianze666-netizen/kestrel/discussions">💬 Discussions</a></h4>
+<h4><a href="https://wunianze666-netizen.github.io/kestrel/?lang=en">🌐 Official Website</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg">🍎 Download Mac (.dmg)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi">🪟 Download Windows (.msi)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage">🐧 Download Linux</a> · <a href="https://github.com/wunianze666-netizen/kestrel/discussions">💬 Discussions</a></h4>
 
 **English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
@@ -63,7 +65,7 @@ kestrel disconnect codex
 kestrel down
 ```
 
-[macOS arm64 · v0.5.0](docs/releases/v0.5.0.md) · JSON **+61 µs** p50 · SSE **+91 µs** p50 · RSS **3.8 → 5.6 MiB**
+[macOS arm64 · v0.5.0 mock](docs/releases/v0.5.1.md) · JSON **+61 µs** p50 · SSE **+91 µs** p50 · RSS **3.8 → 5.6 MiB**
 
 [Website](https://wunianze666-netizen.github.io/kestrel/) · [Quick start](#quick-start) · [Desktop app](#desktop-app) · [Troubleshooting](#troubleshooting) · [Overhead](#overhead) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases)
 
@@ -123,7 +125,7 @@ curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/sc
 kestrel --version
 ```
 
-If the installer says `~/.local/bin` is not on your `PATH`, run the `export PATH=...` line it prints. To pin a version, pass the tag: `... | sh -s v0.5.0`. Windows: download the `.zip` from the release and follow [deployment](docs/deployment.md#install-a-github-release). From source: `cargo install --locked --git https://github.com/wunianze666-netizen/kestrel`.
+If the installer says `~/.local/bin` is not on your `PATH`, run the `export PATH=...` line it prints. To pin a version, pass the tag: `... | sh -s -- v0.5.1`. Windows: download the `.zip` from the release and follow [deployment](docs/deployment.md#install-a-github-release). From source: `cargo install --locked --git https://github.com/wunianze666-netizen/kestrel`.
 
 ### 2. Configure and start
 
@@ -230,7 +232,7 @@ Kestrel Desktop (`app/`, Tauri 2) wraps the same `kestrel` binary. It starts and
   <img src="docs/screenshots/app-dashboard-light.png" alt="Kestrel Desktop dashboard: upstream reachable, latency p50 and p99, three task budget bars with one full, and a request list with two blocked requests highlighted in red with their reasons." width="900" />
 </picture>
 
-[Kestrel Desktop v0.5.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.0) is available for macOS arm64 (`.dmg`), Windows x64 (`.msi` and setup `.exe`) and Linux x64 (`.AppImage` and `.deb`). The installers are unsigned. macOS Gatekeeper and Windows SmartScreen may show warnings. To build locally:
+[Kestrel Desktop v0.5.1](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1) is available for macOS arm64 (`.dmg`), Windows x64 (`.msi` and setup `.exe`) and Linux x64 (`.AppImage` and `.deb`). The installers are unsigned. macOS Gatekeeper and Windows SmartScreen may show warnings. To build locally:
 
 ```sh
 cargo build --release --locked
@@ -264,7 +266,7 @@ Every message below is what Kestrel prints. Rejections reach the client as HTTP 
 
 Measured on an Apple M5 (10 cores), macOS 26.5, historical v0.4.x release build, against an in-process mock upstream that replies instantly. Each request carries a 4 KiB body with `x-api-key`. The streaming reply is 22 Anthropic-style SSE events, each sent as its own chunk. "Direct" is the same client hitting the mock without Kestrel. Medians of three runs:
 
-**v0.4.x · 2026-12-22** · [v0.5.0 ↗](docs/releases/v0.5.0.md#local-verification)
+**v0.4.x · 2026-12-22** · [v0.5.1 ↗](docs/releases/v0.5.1.md#local-verification)
 
 | Scenario | p50 direct | p50 via Kestrel | p99 direct | p99 via Kestrel | Throughput direct | Throughput via Kestrel |
 | --- | --- | --- | --- | --- | --- | --- |

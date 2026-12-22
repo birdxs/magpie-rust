@@ -4,17 +4,19 @@
 
 # Kestrel
 
-[**v0.5.0**](docs/releases/v0.5.0.md) · Messages → Chat, Tray-Steuerung und mobile LAN-Ansicht mit optionaler Steuerung. Offline bleibt nur die Oberfläche verfügbar.
+[Android · debug APK / PWA](https://github.com/wunianze666-netizen/kestrel/actions/workflows/mobile.yml?query=branch%3Av0.5.1)
+
+[**v0.5.1**](docs/releases/v0.5.1.md) · Messages → Chat, Tray-Steuerung und mobile LAN-Ansicht mit optionaler Steuerung. Offline bleibt nur die Oberfläche verfügbar.
 
 ### Wachen. Leiten. Schützen.
 
 **Die schlanke Magpie-Alternative. Deine Modellliste bleibt aktuell und die Verbindung lässt sich rückgängig machen.**
 
-**+61 µs** JSON p50 · **&lt;6 MiB RAM** (im Leerlauf) · **3.90 MiB** macOS arm64
+**v0.5.0 mock · +61 µs** JSON p50 · **&lt;6 MiB RAM** (im Leerlauf) · **3.90 MiB** macOS arm64
 
-[![Release](https://img.shields.io/badge/Release-v0.5.0-blue?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.0) [![CI](https://img.shields.io/github/actions/workflow/status/wunianze666-netizen/kestrel/ci.yml?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Binary](https://img.shields.io/badge/CLI-3.90_MiB-ca7439?style=for-the-badge)](docs/releases/v0.5.0.md) [![RAM](https://img.shields.io/badge/idle_RAM-3.8_MiB-287967?style=for-the-badge)](docs/releases/v0.5.0.md) [![Latency](https://img.shields.io/badge/p50-%2B61_µs-315c85?style=for-the-badge)](docs/releases/v0.5.0.md) [![License](https://img.shields.io/badge/license-MIT-596376?style=for-the-badge)](LICENSE)
+[![Release](https://img.shields.io/badge/Release-v0.5.1-blue?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1) [![CI](https://img.shields.io/github/actions/workflow/status/wunianze666-netizen/kestrel/ci.yml?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Binary](https://img.shields.io/badge/CLI-3.90_MiB-ca7439?style=for-the-badge)](docs/releases/v0.5.1.md) [![RAM](https://img.shields.io/badge/idle_RAM-3.8_MiB-287967?style=for-the-badge)](docs/releases/v0.5.1.md) [![Latency](https://img.shields.io/badge/p50-%2B61_µs-315c85?style=for-the-badge)](docs/releases/v0.5.1.md) [![License](https://img.shields.io/badge/license-MIT-596376?style=for-the-badge)](LICENSE)
 
-<h4><a href="https://wunianze666-netizen.github.io/kestrel/?lang=de">🌐 Website</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.0/kestrel-desktop-macos-arm64.dmg">🍎 Herunterladen Mac (.dmg)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.0/kestrel-desktop-windows-x64.msi">🪟 Herunterladen Windows (.msi)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.0/kestrel-desktop-linux-x64.AppImage">🐧 Herunterladen Linux</a> · <a href="https://github.com/wunianze666-netizen/kestrel/discussions">💬 Diskussionen</a></h4>
+<h4><a href="https://wunianze666-netizen.github.io/kestrel/?lang=de">🌐 Website</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg">🍎 Herunterladen Mac (.dmg)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi">🪟 Herunterladen Windows (.msi)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage">🐧 Herunterladen Linux</a> · <a href="https://github.com/wunianze666-netizen/kestrel/discussions">💬 Diskussionen</a></h4>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · **Deutsch** · [Français](README.fr.md)
 
@@ -61,7 +63,7 @@ kestrel disconnect codex
 kestrel down
 ```
 
-[macOS arm64 · v0.5.0](docs/releases/v0.5.0.md) · JSON **+61 µs** p50 · SSE **+91 µs** p50 · RSS **3.8 → 5.6 MiB**
+[macOS arm64 · v0.5.0 mock](docs/releases/v0.5.1.md) · JSON **+61 µs** p50 · SSE **+91 µs** p50 · RSS **3.8 → 5.6 MiB**
 
 [Website](https://wunianze666-netizen.github.io/kestrel/?lang=de) · [Schnellstart](#start) · [Kestrel Desktop](#desktop) · [Fehlerbehebung](#help) · [Messwerte](#performance) · [Versionen](https://github.com/wunianze666-netizen/kestrel/releases)
 
@@ -118,7 +120,7 @@ curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/sc
 kestrel --version
 ```
 
-Füge bei Bedarf `~/.local/bin` mit der angezeigten Zeile `export PATH=...` hinzu. Für eine feste Version nutze `... | sh -s v0.5.0`
+Füge bei Bedarf `~/.local/bin` mit der angezeigten Zeile `export PATH=...` hinzu. Für eine feste Version nutze `... | sh -s -- v0.5.1`
 
 Windows x86_64 — Lade ZIP und .sha256 herunter und prüfe die Datei mit Get-FileHash. [Bereitstellung](docs/deployment.md#install-a-github-release)
 
@@ -235,7 +237,7 @@ curl --fail http://127.0.0.1:8787/healthz
   <img src="docs/screenshots/app-dashboard-light.png" alt="Kestrel Desktop · Übersicht" width="900" />
 </picture>
 
-[Kestrel Desktop v0.5.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+[Kestrel Desktop v0.5.1](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
 
 Die Installationspakete sind nicht signiert. macOS Gatekeeper und Windows SmartScreen können Warnungen anzeigen.
 
@@ -285,7 +287,7 @@ Apple M5 mit sofort antwortendem lokalem Testserver, ohne Modelllaufzeit. Die Gr
 
 Apple M5 (10 Kerne) · macOS 26.5 · 4 KiB + `x-api-key` · 22 × Anthropic SSE
 
-**v0.4.x · 2026-12-22** · [v0.5.0 ↗](docs/releases/v0.5.0.md#local-verification)
+**v0.4.x · 2026-12-22** · [v0.5.1 ↗](docs/releases/v0.5.1.md#local-verification)
 
 | API | p50 Direkt | p50 Kestrel | p99 Direkt | p99 Kestrel | Durchsatz (Direkt) | Durchsatz (Kestrel) |
 | --- | --- | --- | --- | --- | --- | --- |

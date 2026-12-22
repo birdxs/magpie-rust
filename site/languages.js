@@ -30,7 +30,7 @@ const translations = {
     "health": "GET /healthz returns 200 ok when the gateway is running. It does not test the upstream or credentials.",
     "artifacts": "The installers are unsigned. macOS Gatekeeper and Windows SmartScreen may show warnings.",
     "source": "Build from source with stable Rust and Cargo",
-    "installer": "The installer checks v0.5.0 against .sha256 and installs it in ~/.local/bin.",
+    "installer": "The installer checks v0.5.1 against .sha256 and installs it in ~/.local/bin.",
     "windows": "Download the ZIP and .sha256, then verify with Get-FileHash.",
     "guide": "Deployment",
     "platforms": "Supported platforms",
@@ -95,7 +95,7 @@ const translations = {
     "health": "GET /healthz 返回 200 ok 表示网关在运行，不检测上游或凭据。",
     "artifacts": "安装包未签名，macOS Gatekeeper 和 Windows SmartScreen 可能会显示警告。",
     "source": "用稳定版 Rust 和 Cargo 从源码构建",
-    "installer": "安装脚本用 .sha256 校验 v0.5.0 并安装到 ~/.local/bin。",
+    "installer": "安装脚本用 .sha256 校验 v0.5.1 并安装到 ~/.local/bin。",
     "windows": "下载 ZIP 和 .sha256，用 Get-FileHash 校验。",
     "guide": "部署指南",
     "platforms": "支持平台",
@@ -160,7 +160,7 @@ const translations = {
     "health": "GET /healthz 返回 200 ok 表示閘道在執行，不檢測上游或認證資訊。",
     "artifacts": "安裝檔未經簽署，macOS Gatekeeper 和 Windows SmartScreen 可能會顯示警告。",
     "source": "用穩定版 Rust 和 Cargo 從原始碼建置",
-    "installer": "安裝腳本用 .sha256 驗證 v0.5.0 並安裝到 ~/.local/bin。",
+    "installer": "安裝腳本用 .sha256 驗證 v0.5.1 並安裝到 ~/.local/bin。",
     "windows": "下載 ZIP 和 .sha256，用 Get-FileHash 驗證。",
     "guide": "部署指南",
     "platforms": "支援平臺",
@@ -225,7 +225,7 @@ const translations = {
     "health": "GET /healthz の 200 ok はゲートウェイの稼働のみを示し、転送先や認証情報は検証しません。",
     "artifacts": "インストーラーは未署名のため、macOS Gatekeeper や Windows SmartScreen で警告が表示される場合があります。",
     "source": "安定版 Rust と Cargo でソースからビルド",
-    "installer": "v0.5.0を .sha256 で検証して ~/.local/bin にインストールします。",
+    "installer": "v0.5.1を .sha256 で検証して ~/.local/bin にインストールします。",
     "windows": "ZIP と .sha256 をダウンロードし、Get-FileHash で検証します。",
     "guide": "デプロイ手順",
     "platforms": "対応環境",
@@ -290,7 +290,7 @@ const translations = {
     "health": "GET /healthz의 200 ok는 게이트웨이 실행 상태만 나타냅니다. 업스트림과 인증 정보는 검사하지 않습니다.",
     "artifacts": "설치 파일에 서명이 없어 macOS Gatekeeper와 Windows SmartScreen에서 경고가 표시될 수 있습니다.",
     "source": "안정 버전 Rust와 Cargo로 소스 빌드",
-    "installer": "v0.5.0을 .sha256으로 검증하고 ~/.local/bin에 설치합니다.",
+    "installer": "v0.5.1을 .sha256으로 검증하고 ~/.local/bin에 설치합니다.",
     "windows": "ZIP과 .sha256을 내려받아 Get-FileHash로 검증하세요.",
     "guide": "배포 안내",
     "platforms": "지원 플랫폼",
@@ -355,7 +355,7 @@ const translations = {
     "health": "GET /healthz devuelve 200 ok si la pasarela funciona. No comprueba el servidor de destino ni las credenciales.",
     "artifacts": "Los instaladores no están firmados. macOS Gatekeeper y Windows SmartScreen pueden mostrar advertencias.",
     "source": "Compilar con Rust estable y Cargo",
-    "installer": "El instalador verifica v0.5.0 con .sha256 y la instala en ~/.local/bin.",
+    "installer": "El instalador verifica v0.5.1 con .sha256 y la instala en ~/.local/bin.",
     "windows": "Descarga el ZIP y .sha256 y verifica con Get-FileHash.",
     "guide": "Despliegue",
     "platforms": "Plataformas compatibles",
@@ -420,7 +420,7 @@ const translations = {
     "health": "GET /healthz meldet 200 ok, wenn das Gateway läuft. Zielserver und Zugangsdaten werden nicht geprüft.",
     "artifacts": "Die Installationspakete sind nicht signiert. macOS Gatekeeper und Windows SmartScreen können Warnungen anzeigen.",
     "source": "Mit stabilem Rust und Cargo aus dem Quellcode bauen",
-    "installer": "Das Skript prüft v0.5.0 anhand von .sha256 und installiert sie in ~/.local/bin.",
+    "installer": "Das Skript prüft v0.5.1 anhand von .sha256 und installiert sie in ~/.local/bin.",
     "windows": "Lade ZIP und .sha256 herunter und prüfe die Datei mit Get-FileHash.",
     "guide": "Bereitstellung",
     "platforms": "Unterstützte Plattformen",
@@ -485,7 +485,7 @@ const translations = {
     "health": "GET /healthz renvoie 200 ok si la passerelle fonctionne, sans vérifier le serveur cible ni les identifiants.",
     "artifacts": "Les programmes d’installation ne sont pas signés. macOS Gatekeeper et Windows SmartScreen peuvent afficher un avertissement.",
     "source": "Compiler avec Rust stable et Cargo",
-    "installer": "Le script vérifie v0.5.0 avec .sha256 et l’installe dans ~/.local/bin.",
+    "installer": "Le script vérifie v0.5.1 avec .sha256 et l’installe dans ~/.local/bin.",
     "windows": "Téléchargez le ZIP et le fichier .sha256 puis vérifiez avec Get-FileHash.",
     "guide": "Déploiement",
     "platforms": "Plateformes prises en charge",
@@ -528,7 +528,7 @@ const storageKey = "kestrel.locale";
 function displayLanguage(lang) {
   const strings = translations[lang];
   document.documentElement.lang = picker.value = lang;
-  document.title = "Kestrel v0.5.0 · " + strings.headline;
+  document.title = "Kestrel v0.5.1 · " + strings.headline;
   document.querySelector('meta[name="description"]').content = strings.intro;
   picker.setAttribute("aria-label", strings.language);
   for (const node of document.querySelectorAll("[data-i18n]")) {
@@ -558,7 +558,7 @@ picker.addEventListener("change", () => {
 
 const copyButton = document.querySelector("#copy");
 copyButton.addEventListener("click", async () => {
-  const command = "curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/v0.5.0/scripts/install.sh | sh -s -- v0.5.0";
+  const command = "curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/v0.5.1/scripts/install.sh | sh -s -- v0.5.1";
   try {
     await navigator.clipboard.writeText(command);
     copyButton.firstChild.textContent = "✓ ";
