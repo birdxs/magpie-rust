@@ -1,29 +1,69 @@
 <div align="center">
 
-<img src="assets/logo-mark.svg" alt="Kestrel" width="88" />
+<img src="assets/icon.png" width="108" alt="Kestrel" />
 
 # Kestrel
 
-### モデルに届く前に、すべての AI リクエストをローカルでチェック。
+### 見守る。振り分ける。守り抜く。
 
-**モデル一覧と推論設定はそのまま。Claude Code、Codex、OpenCode を接続し、タスクごとの上限と明示的な転送先の切り替えを管理できます。**
+**Magpie の軽量な代替。モデル一覧はそのまま、ワンクリックで接続も復元も。**
 
-[![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?sort=semver&color=C4521F)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![License](https://img.shields.io/github/license/wunianze666-netizen/kestrel?color=7E93A8)](LICENSE) [![Rust](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fwunianze666-netizen%2Fkestrel%2Fmain%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&prefix=%E2%89%A5%20&label=rust&logo=rust&color=1C2733)](Cargo.toml)
+**+51 µs** JSON p50 · **&lt;6 MiB RAM** (待機時) · **3.84 MiB** macOS arm64
+
+[![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![CI](https://img.shields.io/github/actions/workflow/status/wunianze666-netizen/kestrel/ci.yml?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Binary](https://img.shields.io/badge/CLI-3.84_MiB-ca7439?style=for-the-badge)](docs/releases/v0.4.0.md) [![RAM](https://img.shields.io/badge/idle_RAM-3.80_MiB-287967?style=for-the-badge)](docs/releases/v0.4.0.md) [![Latency](https://img.shields.io/badge/p50-%2B51_µs-315c85?style=for-the-badge)](docs/releases/v0.4.0.md) [![License](https://img.shields.io/badge/license-MIT-596376?style=for-the-badge)](LICENSE)
+
+<h4><a href="https://wunianze666-netizen.github.io/kestrel/?lang=ja">🌐 公式サイト</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.0/kestrel-desktop-macos-arm64.dmg">🍎 ダウンロード Mac (.dmg)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.0/kestrel-desktop-windows-x64.msi">🪟 ダウンロード Windows (.msi)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.0/kestrel-desktop-linux-x64.AppImage">🐧 ダウンロード Linux</a> · <a href="https://github.com/wunianze666-netizen/kestrel/discussions">💬 議論</a></h4>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **日本語** · [한국어](README.ko.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.png" />
+  <img src="assets/hero-light.png" alt="Kestrel · 見守る。振り分ける。守り抜く。" width="1200" />
+</picture>
+
+<img src="assets/desktop-demo.gif" width="1060" alt="Kestrel Desktop · Claude Code + Codex · 200 → 503 → 200 → 400" />
+
+<sub>Kestrel Desktop · mock API · 12 fps</sub>
+
+</div>
+
+- 別のモデル一覧は古くなる
+- 手作業で設定を失いやすい
+- 再試行で障害が見えず費用が増える
+
+| 🔴 Heavy Magpie / Raw API | 🦅 Kestrel |
+| --- | --- |
+| 別のモデル一覧は古くなる | 元のモデル ID を転送 |
+| 手作業で設定を失いやすい | バイト単位でバックアップと復元 |
+| 再試行で障害が見えず費用が増える | 切替履歴とローカル上限 |
+| CLI + UI | 3.84 MiB CLI · Tauri 2 |
+
+## 🤖 AI エージェントに一文でセットアップを依頼
+
+> github.com/wunianze666-netizen/kestrel から Kestrel を導入し、チェックサムを照合し、接続先とクライアントを私に確認して init と up を実行し、終了済みのクライアントを接続して、有料 API を使わず healthz と status で確認してください。
+
+### ⚡ Kestrel CLI
+
+```sh
+kestrel init --upstream http://127.0.0.1:8080
+kestrel up
+kestrel connect codex
+kestrel doctor
+kestrel status --json
+```
+
+**Codex のカスタムプロバイダー** → `codex --profile kestrel` · `OPENAI_API_KEY`
+
+```sh
+kestrel disconnect codex
+kestrel down
+```
+
+[macOS arm64 · v0.4.0](docs/releases/v0.4.0.md) · 起動 **2.08 ms** p50 · RSS **3.80 MiB** (待機時) → **8.73 MiB** (負荷試験後)
 
 [公式サイト](https://wunianze666-netizen.github.io/kestrel/?lang=ja) · [クイックスタート](#start) · [Kestrel Desktop](#desktop) · [トラブルシューティング](#help) · [実測結果](#performance) · [リリース](https://github.com/wunianze666-netizen/kestrel/releases)
 
 [変更履歴](CHANGELOG.md) · [貢献ガイド](CONTRIBUTING.md) · [セキュリティ](SECURITY.md)
-
-</div>
-
-<div align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg" />
-  <img src="assets/hero.svg" alt="モデル一覧と推論設定はそのまま。Claude Code、Codex、OpenCode を接続し、タスクごとの上限と明示的な転送先の切り替えを管理できます。 JSON +51 µs p50 · SSE +82 µs p50 · 15.3k / 7.4k req/s · 3.6–5.8 MiB RSS" width="1200" />
-</picture>
-</div>
 
 ## Magpie よりも機能を絞った理由
 
@@ -61,10 +101,7 @@ kestrel serve --anthropic-upstream http://127.0.0.1:8081 --openai-upstream http:
 
 > 上限はリクエスト数と本文のバイト数で判定します。出力バイト数と報告されたトークン数は統計専用です。推定値は請求額や削減額を示すものではありません。 再起動でリセットされ、最大 4096 タスクと 4096 件のダイジェストを保持します。組み込み認証と負荷分散はありません。
 
-<div align="center">
-<img src="assets/demo.svg" alt="kestrel init → kestrel serve → HTTP 200 / HTTP 400 → /healthz" width="900" />
-<br /><sub>ローカルのモックサーバーで記録 · <a href="scripts/brand/demo.py"><code>scripts/brand/demo.py</code></a></sub>
-</div>
+
 
 <a id="start"></a>
 
@@ -79,7 +116,7 @@ curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/sc
 kestrel --version
 ```
 
-必要に応じて表示された `export PATH=...` で `~/.local/bin` を追加してください。バージョン指定は `... | sh -s v0.3.0`
+必要に応じて表示された `export PATH=...` で `~/.local/bin` を追加してください。バージョン指定は `... | sh -s v0.4.0`
 
 Windows x86_64 — ZIP と .sha256 をダウンロードし、Get-FileHash で検証します。 [デプロイ手順](docs/deployment.md#install-a-github-release)
 
@@ -196,7 +233,7 @@ curl --fail http://127.0.0.1:8787/healthz
   <img src="docs/screenshots/app-dashboard-light.png" alt="Kestrel Desktop · ダッシュボード" width="900" />
 </picture>
 
-[Kestrel Desktop v0.3.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.3.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+[Kestrel Desktop v0.4.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.4.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
 
 インストーラーは未署名のため、macOS Gatekeeper や Windows SmartScreen で警告が表示される場合があります。
 
@@ -299,7 +336,7 @@ cargo test --offline --locked
 
 外部フォント、外部スクリプト、トラッカーは使用していません。
 
-`logo.svg` · `logo-mark.svg` · `hero.svg` · `hero-dark.svg` · `social-preview.svg` · PNG · `favicon.ico`
+[Image 2.5](assets) · `icon.png` · `hero-light.webp` · `hero-dark.webp` · `social-preview.png` · `desktop-demo.gif`
 
 - `python3 scripts/brand/hero.py`
 - `sh scripts/brand/export.sh` (Chrome)

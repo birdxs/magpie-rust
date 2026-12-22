@@ -1,29 +1,69 @@
 <div align="center">
 
-<img src="assets/logo-mark.svg" alt="Kestrel logo: a kestrel hovering over a gate bar" width="88" />
+<img src="assets/icon.png" width="108" alt="Kestrel" />
 
 # Kestrel
 
-### A local gateway that hovers over every AI request before it reaches the model.
+### Hover → Route → Guard.
 
-**Keep your client’s models and reasoning settings. Connect Claude Code, Codex or OpenCode, enforce task budgets and choose exactly when Kestrel may switch upstreams.**
+**A lightweight Magpie alternative. Keep your model list in sync and connect in one reversible step.**
 
-[![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?sort=semver&color=C4521F)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![License](https://img.shields.io/github/license/wunianze666-netizen/kestrel?color=7E93A8)](LICENSE) [![Rust](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fwunianze666-netizen%2Fkestrel%2Fmain%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&prefix=%E2%89%A5%20&label=rust&logo=rust&color=1C2733)](Cargo.toml)
+**+51 µs** JSON p50 · **&lt;6 MiB RAM** (idle) · **3.84 MiB** macOS arm64
+
+[![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![CI](https://img.shields.io/github/actions/workflow/status/wunianze666-netizen/kestrel/ci.yml?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Binary](https://img.shields.io/badge/CLI-3.84_MiB-ca7439?style=for-the-badge)](docs/releases/v0.4.0.md) [![RAM](https://img.shields.io/badge/idle_RAM-3.80_MiB-287967?style=for-the-badge)](docs/releases/v0.4.0.md) [![Latency](https://img.shields.io/badge/p50-%2B51_µs-315c85?style=for-the-badge)](docs/releases/v0.4.0.md) [![License](https://img.shields.io/badge/license-MIT-596376?style=for-the-badge)](LICENSE)
+
+<h4><a href="https://wunianze666-netizen.github.io/kestrel/?lang=en">🌐 Official Website</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.0/kestrel-desktop-macos-arm64.dmg">🍎 Download Mac (.dmg)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.0/kestrel-desktop-windows-x64.msi">🪟 Download Windows (.msi)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.0/kestrel-desktop-linux-x64.AppImage">🐧 Download Linux</a> · <a href="https://github.com/wunianze666-netizen/kestrel/discussions">💬 Discussions</a></h4>
 
 **English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.png" />
+  <img src="assets/hero-light.png" alt="Kestrel · Hover → Route → Guard." width="1200" />
+</picture>
+
+<img src="assets/desktop-demo.gif" width="1060" alt="Kestrel Desktop · Claude Code + Codex · 200 → 503 → 200 → 400" />
+
+<sub>Kestrel Desktop · mock API · 12 fps</sub>
+
+</div>
+
+- A second catalog goes stale
+- Manual edits are easy to lose
+- Retries can hide outages and run up costs
+
+| 🔴 Heavy Magpie / Raw API | 🦅 Kestrel |
+| --- | --- |
+| A second catalog goes stale | Forward the original model ID |
+| Manual edits are easy to lose | Back up and restore exact bytes |
+| Retries can hide outages and run up costs | Explicit failover history and local budgets |
+| CLI + UI | 3.84 MiB CLI · Tauri 2 |
+
+## 🤖 One-Sentence Setup with Your AI Agent
+
+> Install Kestrel from github.com/wunianze666-netizen/kestrel, verify the release checksum, ask for my upstream and client, run init and up, connect the closed client, then verify healthz and status without making a paid request.
+
+### ⚡ Kestrel CLI
+
+```sh
+kestrel init --upstream http://127.0.0.1:8080
+kestrel up
+kestrel connect codex
+kestrel doctor
+kestrel status --json
+```
+
+**Custom Codex provider** → `codex --profile kestrel` · `OPENAI_API_KEY`
+
+```sh
+kestrel disconnect codex
+kestrel down
+```
+
+[macOS arm64 · v0.4.0](docs/releases/v0.4.0.md) · Startup **2.08 ms** p50 · RSS **3.80 MiB** (idle) → **8.73 MiB** (after load)
 
 [Website](https://wunianze666-netizen.github.io/kestrel/) · [Quick start](#quick-start) · [Desktop app](#desktop-app) · [Troubleshooting](#troubleshooting) · [Overhead](#overhead) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases)
 
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
-
-</div>
-
-<div align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg" />
-  <img src="assets/hero.svg" alt="Claude Code, Codex and OpenCode flow through Kestrel on 127.0.0.1:8787 to one upstream. Kestrel checks request bytes, task budgets, duplicates and SSE streams, and stops over-budget requests with HTTP 400. Measured overhead: +51 µs p50 for JSON, +82 µs p50 for SSE, 15.3k / 7.4k req/s, 3.6–5.8 MiB memory." width="1200" />
-</picture>
-</div>
 
 ## Why a smaller scope than Magpie?
 
@@ -64,10 +104,7 @@ Two live Responses API calls returned OK. Direct and failover times below includ
 
 By default Kestrel listens on loopback only and never logs full prompts or request bodies.
 
-<div align="center">
-<img src="assets/demo.svg" alt="Terminal session: kestrel init writes the config, kestrel serve starts on 127.0.0.1:8787, a request returns HTTP 200, an over-budget request gets HTTP 400 telling you to raise --max-request-bytes, and /healthz returns ok." width="900" />
-<br /><sub>Recorded headlessly from a real session by <a href="scripts/brand/demo.py"><code>scripts/brand/demo.py</code></a> against a local mock upstream.</sub>
-</div>
+
 
 ## Quick start
 
@@ -82,7 +119,7 @@ curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/sc
 kestrel --version
 ```
 
-If the installer says `~/.local/bin` is not on your `PATH`, run the `export PATH=...` line it prints. To pin a version, pass the tag: `... | sh -s v0.3.0`. Windows: download the `.zip` from the release and follow [deployment](docs/deployment.md#install-a-github-release). From source: `cargo install --locked --git https://github.com/wunianze666-netizen/kestrel`.
+If the installer says `~/.local/bin` is not on your `PATH`, run the `export PATH=...` line it prints. To pin a version, pass the tag: `... | sh -s v0.4.0`. Windows: download the `.zip` from the release and follow [deployment](docs/deployment.md#install-a-github-release). From source: `cargo install --locked --git https://github.com/wunianze666-netizen/kestrel`.
 
 ### 2. Configure and start
 
@@ -189,7 +226,7 @@ Kestrel Desktop (`app/`, Tauri 2) wraps the same `kestrel` binary. It starts and
   <img src="docs/screenshots/app-dashboard-light.png" alt="Kestrel Desktop dashboard: upstream reachable, latency p50 and p99, three task budget bars with one full, and a request list with two blocked requests highlighted in red with their reasons." width="900" />
 </picture>
 
-[Kestrel Desktop v0.3.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.3.0) is available for macOS arm64 (`.dmg`), Windows x64 (`.msi` and setup `.exe`) and Linux x64 (`.AppImage` and `.deb`). The installers are unsigned. macOS Gatekeeper and Windows SmartScreen may show warnings. To build locally:
+[Kestrel Desktop v0.4.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.4.0) is available for macOS arm64 (`.dmg`), Windows x64 (`.msi` and setup `.exe`) and Linux x64 (`.AppImage` and `.deb`). The installers are unsigned. macOS Gatekeeper and Windows SmartScreen may show warnings. To build locally:
 
 ```sh
 cargo build --release --locked
@@ -275,7 +312,7 @@ The integration tests in `tests/gateway.rs` and `tests/clients.rs` use localhost
 
 The static site lives in [`site/`](site/index.html): HTML with inline CSS and a local [language bundle](site/languages.js), without third-party scripts or fonts. The [Pages workflow](.github/workflows/pages.yml) publishes it with the logo, favicon, hero, demo, desktop screenshots and [`assets/social-preview.png`](assets/social-preview.png).
 
-Brand assets live in [`assets/`](assets): hand-written `logo.svg`, `logo-mark.svg`, `hero.svg`, `hero-dark.svg` and `social-preview.svg`, plus PNG and `favicon.ico` exports. Regenerate them with `python3 scripts/brand/hero.py`, `sh scripts/brand/export.sh` (headless Chrome), and `python3 -I scripts/brand/demo.py target/release/kestrel assets/demo.svg`.
+[Image 2.5](assets) · `icon.png` · `hero-light.webp` · `hero-dark.webp` · `social-preview.png` · `desktop-demo.gif`
 
 ## License
 

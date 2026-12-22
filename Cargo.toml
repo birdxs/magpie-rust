@@ -1,6 +1,6 @@
 [package]
 name = "kestrel"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
@@ -10,6 +10,7 @@ readme = "README.md"
 exclude = ["app/", "docs/screenshots/", "site/", "demo/"]
 
 [dependencies]
+fs2 = "0.4"
 tempfile = "3"
 toml_edit = "0.22"
 async-stream = "0.3"
@@ -25,3 +26,9 @@ tokio = { version = "1", features = ["macros", "net", "time", "rt-multi-thread"]
 [dev-dependencies]
 reqwest = { version = "0.12", default-features = false, features = ["json"] }
 tokio = { version = "1", features = ["io-util", "process", "time"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+opt-level = "s"

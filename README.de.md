@@ -1,29 +1,69 @@
 <div align="center">
 
-<img src="assets/logo-mark.svg" alt="Kestrel" width="88" />
+<img src="assets/icon.png" width="108" alt="Kestrel" />
 
 # Kestrel
 
-### Ein lokales Gateway prüft jede KI-Anfrage, bevor sie das Modell erreicht.
+### Wachen. Leiten. Schützen.
 
-**Modellliste und Denkstufe bleiben erhalten. Verbinde Claude Code, Codex oder OpenCode, setze feste Aufgabenbudgets und wähle Ersatzziele selbst.**
+**Die schlanke Magpie-Alternative. Deine Modellliste bleibt aktuell und die Verbindung lässt sich rückgängig machen.**
 
-[![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?sort=semver&color=C4521F)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![License](https://img.shields.io/github/license/wunianze666-netizen/kestrel?color=7E93A8)](LICENSE) [![Rust](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fwunianze666-netizen%2Fkestrel%2Fmain%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&prefix=%E2%89%A5%20&label=rust&logo=rust&color=1C2733)](Cargo.toml)
+**+51 µs** JSON p50 · **&lt;6 MiB RAM** (im Leerlauf) · **3.84 MiB** macOS arm64
+
+[![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![CI](https://img.shields.io/github/actions/workflow/status/wunianze666-netizen/kestrel/ci.yml?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Binary](https://img.shields.io/badge/CLI-3.84_MiB-ca7439?style=for-the-badge)](docs/releases/v0.4.0.md) [![RAM](https://img.shields.io/badge/idle_RAM-3.80_MiB-287967?style=for-the-badge)](docs/releases/v0.4.0.md) [![Latency](https://img.shields.io/badge/p50-%2B51_µs-315c85?style=for-the-badge)](docs/releases/v0.4.0.md) [![License](https://img.shields.io/badge/license-MIT-596376?style=for-the-badge)](LICENSE)
+
+<h4><a href="https://wunianze666-netizen.github.io/kestrel/?lang=de">🌐 Website</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.0/kestrel-desktop-macos-arm64.dmg">🍎 Herunterladen Mac (.dmg)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.0/kestrel-desktop-windows-x64.msi">🪟 Herunterladen Windows (.msi)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.0/kestrel-desktop-linux-x64.AppImage">🐧 Herunterladen Linux</a> · <a href="https://github.com/wunianze666-netizen/kestrel/discussions">💬 Diskussionen</a></h4>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · **Deutsch** · [Français](README.fr.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.png" />
+  <img src="assets/hero-light.png" alt="Kestrel · Wachen. Leiten. Schützen." width="1200" />
+</picture>
+
+<img src="assets/desktop-demo.gif" width="1060" alt="Kestrel Desktop · Claude Code + Codex · 200 → 503 → 200 → 400" />
+
+<sub>Kestrel Desktop · mock API · 12 fps</sub>
+
+</div>
+
+- Ein zweiter Modellkatalog veraltet
+- Manuelle Änderungen gehen leicht verloren
+- Wiederholungen verdecken Ausfälle und kosten Geld
+
+| 🔴 Heavy Magpie / Raw API | 🦅 Kestrel |
+| --- | --- |
+| Ein zweiter Modellkatalog veraltet | Originale Modell-ID weiterleiten |
+| Manuelle Änderungen gehen leicht verloren | Bytegenau sichern und wiederherstellen |
+| Wiederholungen verdecken Ausfälle und kosten Geld | Protokollierte Ausweichrouten und lokale Limits |
+| CLI + UI | 3.84 MiB CLI · Tauri 2 |
+
+## 🤖 Ein Satz für die Einrichtung per KI-Agent
+
+> Installiere Kestrel von github.com/wunianze666-netizen/kestrel, prüfe die Prüfsumme, frage nach Upstream und Client, führe init und up aus, verbinde den geschlossenen Client und prüfe healthz und status ohne kostenpflichtige Aufrufe.
+
+### ⚡ Kestrel CLI
+
+```sh
+kestrel init --upstream http://127.0.0.1:8080
+kestrel up
+kestrel connect codex
+kestrel doctor
+kestrel status --json
+```
+
+**Eigener Codex-Anbieter** → `codex --profile kestrel` · `OPENAI_API_KEY`
+
+```sh
+kestrel disconnect codex
+kestrel down
+```
+
+[macOS arm64 · v0.4.0](docs/releases/v0.4.0.md) · Start **2.08 ms** p50 · RSS **3.80 MiB** (im Leerlauf) → **8.73 MiB** (nach Last)
 
 [Website](https://wunianze666-netizen.github.io/kestrel/?lang=de) · [Schnellstart](#start) · [Kestrel Desktop](#desktop) · [Fehlerbehebung](#help) · [Messwerte](#performance) · [Versionen](https://github.com/wunianze666-netizen/kestrel/releases)
 
 [Änderungsprotokoll](CHANGELOG.md) · [Mitwirken](CONTRIBUTING.md) · [Sicherheit](SECURITY.md)
-
-</div>
-
-<div align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg" />
-  <img src="assets/hero.svg" alt="Modellliste und Denkstufe bleiben erhalten. Verbinde Claude Code, Codex oder OpenCode, setze feste Aufgabenbudgets und wähle Ersatzziele selbst. JSON +51 µs p50 · SSE +82 µs p50 · 15.3k / 7.4k req/s · 3.6–5.8 MiB RSS" width="1200" />
-</picture>
-</div>
 
 ## Warum weniger Funktionen als bei Magpie?
 
@@ -61,10 +101,7 @@ Zwei echte Responses-API-Aufrufe ergaben OK. Die Einzelmessungen für direkte We
 
 > Budgets zählen Anfragen und Bytes des Anfragekörpers. Ausgabebytes und gemeldete Tokens dienen nur der Statistik. Schätzwerte geben weder Kosten noch Einsparungen an. Beim Neustart wird der Speicher geleert. Maximal 4096 Aufgaben und 4096 aktive Hashwerte. Keine integrierte Authentifizierung oder Lastverteilung.
 
-<div align="center">
-<img src="assets/demo.svg" alt="kestrel init → kestrel serve → HTTP 200 / HTTP 400 → /healthz" width="900" />
-<br /><sub>Mit lokalem Testserver aufgezeichnet · <a href="scripts/brand/demo.py"><code>scripts/brand/demo.py</code></a></sub>
-</div>
+
 
 <a id="start"></a>
 
@@ -79,7 +116,7 @@ curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/sc
 kestrel --version
 ```
 
-Füge bei Bedarf `~/.local/bin` mit der angezeigten Zeile `export PATH=...` hinzu. Für eine feste Version nutze `... | sh -s v0.3.0`
+Füge bei Bedarf `~/.local/bin` mit der angezeigten Zeile `export PATH=...` hinzu. Für eine feste Version nutze `... | sh -s v0.4.0`
 
 Windows x86_64 — Lade ZIP und .sha256 herunter und prüfe die Datei mit Get-FileHash. [Bereitstellung](docs/deployment.md#install-a-github-release)
 
@@ -196,7 +233,7 @@ curl --fail http://127.0.0.1:8787/healthz
   <img src="docs/screenshots/app-dashboard-light.png" alt="Kestrel Desktop · Übersicht" width="900" />
 </picture>
 
-[Kestrel Desktop v0.3.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.3.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+[Kestrel Desktop v0.4.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.4.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
 
 Die Installationspakete sind nicht signiert. macOS Gatekeeper und Windows SmartScreen können Warnungen anzeigen.
 
@@ -299,7 +336,7 @@ Nach Installation der Abhängigkeiten spielen lokale Tests echte Clientanfragen 
 
 Keine externen Schriftarten, externen Skripte oder Tracker.
 
-`logo.svg` · `logo-mark.svg` · `hero.svg` · `hero-dark.svg` · `social-preview.svg` · PNG · `favicon.ico`
+[Image 2.5](assets) · `icon.png` · `hero-light.webp` · `hero-dark.webp` · `social-preview.png` · `desktop-demo.gif`
 
 - `python3 scripts/brand/hero.py`
 - `sh scripts/brand/export.sh` (Chrome)

@@ -1,3 +1,4 @@
+mod background;
 mod clients;
 mod paths;
 mod routes;
@@ -57,6 +58,15 @@ enum Command {
     /// Run the gateway in the foreground.
     #[command(after_help = QUICK_START)]
     Serve(Config),
+    /// Start the configured gateway in the background.
+    Up,
+    /// Stop only the managed gateway.
+    Down,
+    /// Show gateway, client and recent traffic information.
+    Status {
+        #[arg(long)]
+        json: bool,
+    },
     /// Write a config file plus Codex and OpenCode snippets that point at Kestrel.
     Init(setup::Init),
     /// Back up client files and set local API endpoints.
@@ -190,7 +200,7 @@ fn main() -> ExitCode {
     }
     let cmd = subcommand.as_deref().and_then(|s| s.to_str());
     let replace = cmd == Some("configure") || (cmd == Some("doctor") && preview);
-    let config = if matches!(cmd, Some("configure" | "disconnect")) {
+    let config = if matches!(cmd, Some("configure" | "disconnect" | "down")) {
         None
     } else {
         match setup::load() {
@@ -238,6 +248,9 @@ fn main() -> ExitCode {
         Err(e) => fatal(&e),
     };
     match cli.command {
+        Command::Up | Command::Down | Command::Status { .. } => {
+            done(background::run(cli.command, cli.home).map_err(|e| e.to_string()))
+        }
         Command::Connect(c) => done(clients::run(cli.home, Some((c, true)), false)),
         Command::Disconnect(c) => done(clients::run(cli.home, Some((c, false)), false)),
         Command::Doctor {
@@ -285,6 +298,7 @@ async fn serve(
     config: Config,
     config_file: Option<std::path::PathBuf>,
 ) -> Result<(), Box<dyn Error>> {
+    let _managed = background::running_lock()?;
     let listener = match tokio::net::TcpListener::bind(config.listen).await {
         Ok(listener) => listener,
         Err(err) if err.kind() == std::io::ErrorKind::AddrInUse => {
@@ -343,6 +357,7 @@ async fn serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
+    .with_graceful_shutdown(background::shutdown())
     .await?;
     Ok(())
 }

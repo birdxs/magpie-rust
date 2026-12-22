@@ -1,29 +1,69 @@
 <div align="center">
 
-<img src="assets/logo-mark.svg" alt="Kestrel 标志：一只悬停在闸门横杆上方的红隼" width="88" />
+<img src="assets/icon.png" width="108" alt="Kestrel" />
 
 # Kestrel
 
-### 守在每个 AI 请求前面的本地网关，请求到达模型之前先过它这一关。
+### 悬停 · 分流 · 护航。
 
-**保留客户端原有的模型和推理档位。一键接入 Claude Code、Codex 或 OpenCode，按任务设硬预算，只有指定备选后才允许切换上游。**
+**轻量平替 Magpie。模型目录零漂移，一键接入，原样还原。**
 
-[![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?sort=semver&color=C4521F)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![License](https://img.shields.io/github/license/wunianze666-netizen/kestrel?color=7E93A8)](LICENSE) [![Rust](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fwunianze666-netizen%2Fkestrel%2Fmain%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&prefix=%E2%89%A5%20&label=rust&logo=rust&color=1C2733)](Cargo.toml)
+**+51 µs** JSON p50 · **&lt;6 MiB RAM** (空闲) · **3.84 MiB** macOS arm64
+
+[![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![CI](https://img.shields.io/github/actions/workflow/status/wunianze666-netizen/kestrel/ci.yml?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Binary](https://img.shields.io/badge/CLI-3.84_MiB-ca7439?style=for-the-badge)](docs/releases/v0.4.0.md) [![RAM](https://img.shields.io/badge/idle_RAM-3.80_MiB-287967?style=for-the-badge)](docs/releases/v0.4.0.md) [![Latency](https://img.shields.io/badge/p50-%2B51_µs-315c85?style=for-the-badge)](docs/releases/v0.4.0.md) [![License](https://img.shields.io/badge/license-MIT-596376?style=for-the-badge)](LICENSE)
+
+<h4><a href="https://wunianze666-netizen.github.io/kestrel/?lang=zh-CN">🌐 官网</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.0/kestrel-desktop-macos-arm64.dmg">🍎 下载 Mac (.dmg)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.0/kestrel-desktop-windows-x64.msi">🪟 下载 Windows (.msi)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.0/kestrel-desktop-linux-x64.AppImage">🐧 下载 Linux</a> · <a href="https://github.com/wunianze666-netizen/kestrel/discussions">💬 讨论</a></h4>
 
 [English](README.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.png" />
+  <img src="assets/hero-light.png" alt="Kestrel · 悬停 · 分流 · 护航。" width="1200" />
+</picture>
+
+<img src="assets/desktop-demo.gif" width="1060" alt="Kestrel Desktop · Claude Code + Codex · 200 → 503 → 200 → 400" />
+
+<sub>Kestrel Desktop · mock API · 12 fps</sub>
+
+</div>
+
+- 额外维护的模型目录容易过期
+- 手改配置容易丢失原设置
+- 反复重试掩盖故障，还会消耗预算
+
+| 🔴 Heavy Magpie / Raw API | 🦅 Kestrel |
+| --- | --- |
+| 额外维护的模型目录容易过期 | 原样转发模型 ID |
+| 手改配置容易丢失原设置 | 自动备份，逐字节还原 |
+| 反复重试掩盖故障，还会消耗预算 | 显式故障转移记录与本地预算 |
+| CLI + UI | 3.84 MiB CLI · Tauri 2 |
+
+## 🤖 一句话让 AI 助手完成安装
+
+> 请从 github.com/wunianze666-netizen/kestrel 安装 Kestrel，核对发布校验和，询问我的上游和客户端，执行 init 和 up，接入已关闭的客户端，再用 healthz 和 status 验证，勿调用付费 API。
+
+### ⚡ Kestrel CLI
+
+```sh
+kestrel init --upstream http://127.0.0.1:8080
+kestrel up
+kestrel connect codex
+kestrel doctor
+kestrel status --json
+```
+
+**Codex 已有自定义上游** → `codex --profile kestrel` · `OPENAI_API_KEY`
+
+```sh
+kestrel disconnect codex
+kestrel down
+```
+
+[macOS arm64 · v0.4.0](docs/releases/v0.4.0.md) · 冷启动 **2.08 ms** p50 · RSS **3.80 MiB** (空闲) → **8.73 MiB** (压测后)
 
 [官网](https://wunianze666-netizen.github.io/kestrel/?lang=zh-CN) · [快速开始](#start) · [桌面 App](#桌面-app) · [故障排查](#help) · [网关开销](#performance) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases)
 
 [更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [安全政策](SECURITY.md)
-
-</div>
-
-<div align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg" />
-  <img src="assets/hero.svg" alt="Claude Code、Codex 和 OpenCode 经过 127.0.0.1:8787 上的 Kestrel 到达一个上游。Kestrel 检查请求字节、任务预算、重复请求和 SSE 流，超预算请求返回 HTTP 400。实测开销：JSON p50 +51 µs，SSE p50 +82 µs，吞吐 15.3k / 7.4k req/s，内存 3.6–5.8 MiB。" width="1200" />
-</picture>
-</div>
 
 ## 为什么比 Magpie 做得更少？
 
@@ -55,10 +95,7 @@ kestrel serve --anthropic-upstream http://127.0.0.1:8081 --openai-upstream http:
 2026-12-22 · codex/gpt-6.2-sol · HTTP 200 × 2 · 1.71 s / 8.91 s · input 5507 + output 5 · HTTP 400 ≤ 3 ms · x-should-retry: false
 
 
-<div align="center">
-<img src="assets/demo.svg" alt="终端演示：kestrel init 写入配置，kestrel serve 在 127.0.0.1:8787 启动，一次请求返回 HTTP 200，一次超预算请求返回 HTTP 400 并提示调大 --max-request-bytes，/healthz 返回 ok。" width="900" />
-<br /><sub>由 <a href="scripts/brand/demo.py"><code>scripts/brand/demo.py</code></a> 以无界面方式对本地 mock 上游录制的真实会话。</sub>
-</div>
+
 
 > Kestrel 统计的是**请求体字节数**，以及上游主动报告的模型 token。这些都是用于护栏的用量估算，不是真实账单，也不代表费用。
 
@@ -81,7 +118,7 @@ Linux x86_64 和 macOS arm64 可以安装 [GitHub Release](https://github.com/wu
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh             # 最新版本
-curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh -s v0.3.0  # 指定版本
+curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh -s v0.4.0  # 指定版本
 ```
 
 如果提示 `~/.local/bin` 不在 `PATH` 中，按提示执行那行 `export PATH=...`。
@@ -104,7 +141,7 @@ Kestrel 桌面版（`app/`，Tauri 2）包装同一个 `kestrel` 二进制：一
   <img src="docs/screenshots/app-dashboard-zh-light.png" alt="Kestrel 桌面版面板：上游可连接、p50 和 p99 延迟、三个任务预算进度条（其中一个已用满），以及请求列表，两条被拦下的请求标红并显示原因。" width="900" />
 </picture>
 
-[Kestrel Desktop v0.3.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.3.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+[Kestrel Desktop v0.4.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.4.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
 
 安装包未签名，macOS Gatekeeper 和 Windows SmartScreen 可能会显示警告。本地构建：
 
@@ -308,4 +345,4 @@ cargo test --offline --locked
 
 静态官网在 [`site/`](site/index.html)，使用内嵌 CSS 和[本地语言包](site/languages.js)，不加载外部字体或第三方脚本。[Pages workflow](.github/workflows/pages.yml) 会连同 logo、favicon、hero、终端演示、桌面端截图和 [`assets/social-preview.png`](assets/social-preview.png) 一起发布。
 
-品牌资产在 [`assets/`](assets)：手写的 `logo.svg`、`logo-mark.svg`、`hero.svg`、`hero-dark.svg` 和 `social-preview.svg`，以及导出的 PNG 和 `favicon.ico`。重新生成：`python3 scripts/brand/hero.py`、`sh scripts/brand/export.sh`（无界面 Chrome）、`python3 -I scripts/brand/demo.py target/release/kestrel assets/demo.svg`。
+[Image 2.5](assets) · `icon.png` · `hero-light.webp` · `hero-dark.webp` · `social-preview.png` · `desktop-demo.gif`

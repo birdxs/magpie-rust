@@ -55,9 +55,28 @@ fn patch(name: &str, original: Option<&[u8]>, addr: SocketAddr) -> io::Result<Ve
             .get("model_provider")
             .is_some_and(|p| p.as_str() != Some("openai"))
         {
-            return Err(io::Error::other(
-                "custom Codex provider: use the manual profile",
-            ));
+            // Append to the original bytes so even CRLF and comment spacing survive.
+            let installed = format!(
+                r#"{raw}
+
+# BEGIN Kestrel managed profile
+[model_providers.kestrel]
+name = "Kestrel"
+base_url = "{base}/v1"
+env_key = "OPENAI_API_KEY"
+wire_api = "responses"
+
+[profiles.kestrel]
+model_provider = "kestrel"
+# END Kestrel managed profile
+"#
+            );
+            installed.parse::<toml_edit::DocumentMut>().map_err(|_| {
+                io::Error::other(
+                    "cannot append Kestrel profile without conflicting with existing tables",
+                )
+            })?;
+            return Ok(installed.into_bytes());
         }
         doc["openai_base_url"] = toml_edit::value(format!("{base}/v1"));
         return Ok(format!("# Kestrel managed endpoint\n{doc}").into_bytes());
@@ -188,6 +207,15 @@ pub fn run(
     action: Option<(Client, bool)>,
     clients_only: bool,
 ) -> Result<(), String> {
+    println!("{}", report(home, action, clients_only)?);
+    Ok(())
+}
+
+pub fn report(
+    home: Option<PathBuf>,
+    action: Option<(Client, bool)>,
+    clients_only: bool,
+) -> Result<Value, String> {
     let isolated = home.is_some();
     let var = |key: &str| {
         env::var_os(key)
@@ -234,6 +262,20 @@ pub fn run(
             continue;
         }
         let file = File::load(name, path).map_err(|e| format!("{name}: {e}"))?;
+        if name == "codex"
+            && matches!(action, Some((_, true)))
+            && file
+                .before
+                .as_deref()
+                .and_then(|b| std::str::from_utf8(b).ok())
+                .and_then(|s| s.parse::<toml_edit::DocumentMut>().ok())
+                .is_some_and(|d| {
+                    d.get("model_provider")
+                        .is_some_and(|p| p.as_str() != Some("openai"))
+                })
+        {
+            report["launch"] = json!("codex --profile kestrel");
+        }
         if let Some((_, connect)) = &action {
             if *connect && (!addr.ip().is_loopback() || addr.port() == 0) {
                 return Err("connect requires a fixed loopback address".into());
@@ -303,6 +345,5 @@ pub fn run(
                 .push(json!("kestrel init --upstream http://127.0.0.1:8080"));
         }
     }
-    println!("{report}");
-    Ok(())
+    Ok(report)
 }

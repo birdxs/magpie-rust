@@ -1,0 +1,189 @@
+//! The child watches its own lease. Never signal an OS process by a saved PID.
+use crate::{Command, clients, setup};
+use serde_json::{Value, json};
+use std::{
+    env, fs, io,
+    net::SocketAddr,
+    path::PathBuf,
+    process::{Command as Process, Stdio},
+    time::Duration,
+};
+
+const LEASE: &str = "KESTREL_BACKGROUND_LEASE";
+fn open_lock(path: &std::path::Path) -> io::Result<fs::File> {
+    fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path)
+}
+
+pub fn running_lock() -> io::Result<Option<fs::File>> {
+    let Some(path) = env::var_os(LEASE) else {
+        return Ok(None);
+    };
+    let file = open_lock(&PathBuf::from(path).with_extension("running"))?;
+    fs2::FileExt::try_lock_exclusive(&file)?;
+    Ok(Some(file))
+}
+
+pub async fn shutdown() {
+    let Some(path) = env::var_os(LEASE) else {
+        return std::future::pending().await;
+    };
+    let pid = std::process::id().to_string();
+    loop {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        if fs::read_to_string(&path).as_deref().ok() != Some(&pid) {
+            return;
+        }
+    }
+}
+
+pub fn run(cmd: Command, home: Option<PathBuf>) -> Result<(), Box<dyn std::error::Error>> {
+    let path = setup::config_path()
+        .ok_or("missing config path")?
+        .with_extension("pid");
+    fs::create_dir_all(path.parent().unwrap())?;
+    let lock = open_lock(&path.with_extension("lock"))?;
+    fs2::FileExt::try_lock_exclusive(&lock)?;
+    let pid = fs::read_to_string(&path)
+        .ok()
+        .and_then(|p| p.parse::<u32>().ok());
+    if matches!(cmd, Command::Down) {
+        let Some(id) = pid else {
+            println!("No managed gateway");
+            return Ok(());
+        };
+        let file = open_lock(&path.with_extension("running"))?;
+        fs::remove_file(&path)?;
+        for _ in 0..50 {
+            if fs2::FileExt::try_lock_exclusive(&file).is_ok() {
+                println!("Released gateway PID {id}");
+                return Ok(());
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        return Err("shutdown requested, still draining".into());
+    }
+    let addr: SocketAddr = env::var("KESTREL_LISTEN")
+        .unwrap_or_else(|_| "127.0.0.1:8787".into())
+        .parse()?;
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let _guard = rt.enter();
+    let http = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_millis(500))
+        .build()?;
+    let inspect = || {
+        rt.block_on(async {
+            if !addr.ip().is_loopback() {
+                return None;
+            }
+            let response = http
+                .get(format!("http://{addr}/kestrel/status"))
+                .send()
+                .await
+                .ok()?
+                .error_for_status()
+                .ok()?;
+            let data: Value = serde_json::from_slice(&response.bytes().await.ok()?).ok()?;
+            data["pid"].as_u64()?;
+            data["upstreams"].as_array()?;
+            Some(data)
+        })
+    };
+    let status = inspect();
+    match cmd {
+        Command::Status { json } => {
+            let running = status.is_some();
+            let mut data = status.unwrap_or_else(
+                || json!({"pid":null,"upstreams":[],"failover_count":0,"recent_requests":[]}),
+            );
+            data["running"] = json!(running);
+            data["listen"] = json!(addr);
+            data["clients"] = clients::report(home, None, true)?["clients"].take();
+            if json {
+                println!("{data}")
+            } else {
+                println!(
+                    "{}  http://{}  PID {}\nUpstreams {}\nFailovers {}  Recent requests {}\nClients {}",
+                    if running { "Running" } else { "Stopped" },
+                    addr,
+                    data["pid"],
+                    data["upstreams"],
+                    data["failover_count"],
+                    data["recent_requests"].as_array().map_or(0, Vec::len),
+                    data["clients"]
+                );
+            }
+        }
+        Command::Up => {
+            if !addr.ip().is_loopback() || addr.port() == 0 {
+                return Err("up requires fixed loopback listen address".into());
+            }
+            if let Some(data) = status {
+                println!("Already running http://{addr} PID {}", data["pid"]);
+                return Ok(());
+            }
+            if path.exists() {
+                return Err("existing lease, run kestrel down before restarting".into());
+            }
+            let log = fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path.with_extension("log"))?;
+            let mut child = Process::new(env::current_exe()?);
+            #[cfg(unix)]
+            {
+                use std::os::unix::process::CommandExt;
+                child.process_group(0);
+            }
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                child.creation_flags(0x08000000);
+            }
+            let mut child = child
+                .arg("serve")
+                .env(LEASE, &path)
+                .stdin(Stdio::null())
+                .stdout(log.try_clone()?)
+                .stderr(log)
+                .spawn()?;
+            let id = child.id();
+            if let Err(e) = clients::write(&path, id.to_string().as_bytes(), true) {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(e.into());
+            }
+            for _ in 0..100 {
+                if child.try_wait()?.is_some() {
+                    break;
+                }
+                if rt
+                    .block_on(http.get(format!("http://{addr}/healthz")).send())
+                    .is_ok_and(|r| r.status() == 200)
+                    && inspect().is_some_and(|s| s["pid"] == id)
+                {
+                    println!("Running http://{addr} PID {id}");
+                    return Ok(());
+                }
+                std::thread::sleep(Duration::from_millis(30));
+            }
+            let _ = fs::remove_file(&path);
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(io::Error::other(format!(
+                "gateway failed to start, see {}",
+                path.with_extension("log").display()
+            ))
+            .into());
+        }
+        _ => unreachable!(),
+    }
+    Ok(())
+}

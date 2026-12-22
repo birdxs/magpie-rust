@@ -5,6 +5,22 @@ All notable changes to Kestrel are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
+### Added
+
+- Start a detached gateway with `kestrel up`, inspect it with `kestrel status --json`
+  and drain it with `kestrel down`. A managed child watches its own PID file.
+- Keep an existing custom Codex provider active. `kestrel connect codex` adds
+  an opt-in profile and reports `codex --profile kestrel`.
+- New desktop icons, light and dark artwork, and a headless desktop walkthrough
+  across the website and eight README translations.
+
+### Changed
+
+- Size-optimized release builds with thin LTO and stripped symbols.
+  See [measurements and limitations](docs/releases/v0.4.0.md).
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
@@ -86,7 +102,8 @@ All notable changes to Kestrel are recorded here. The format follows
 - CLI archives for three platforms, checksums, shell installer, Docker
   Compose, deployment documentation and a static website.
 
-[Unreleased]: https://github.com/wunianze666-netizen/kestrel/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/wunianze666-netizen/kestrel/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/wunianze666-netizen/kestrel/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/wunianze666-netizen/kestrel/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/wunianze666-netizen/kestrel/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/wunianze666-netizen/kestrel/compare/v0.1.0...v0.1.1

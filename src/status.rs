@@ -219,6 +219,7 @@ pub async fn handler(
         .collect();
     let history = state.history.lock().unwrap();
     let body = json!({
+        "pid":std::process::id(),
         "upstreams":upstreams,
         "current_upstream":history.current,
         "failover_count":history.count,

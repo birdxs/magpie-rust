@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Keep your client’s models and reasoning settings. Connect Claude Code, Codex or OpenCode, enforce task budgets and choose exactly when Kestrel may switch upstreams.">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32">
-<link rel="icon" href="logo-mark.svg" type="image/svg+xml">
+<link rel="icon" href="logo-mark-180.png" type="image/png">
 <link rel="apple-touch-icon" href="logo-mark-180.png">
 <meta name="theme-color" content="#FBF7F1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0F1620" media="(prefers-color-scheme: dark)">
@@ -99,21 +99,42 @@ select { font: inherit; color: var(--text); background: var(--panel); padding: .
   .flow { flex-direction: column; }
   .flow b { transform: rotate(90deg); }
 }
+
+html {scroll-padding-top:6rem}
+body {background:radial-gradient(ellipse 60% 38rem at 50% 0,color-mix(in srgb,var(--amber) 10%,transparent),transparent),var(--bg)}
+header.top {position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);padding:.85rem 1rem;border-radius:0 0 20px 20px}
+header nav a {color:var(--muted);text-decoration:none;font-size:.91rem}
+header nav a:hover {color:var(--amber)}
+.hero {text-align:center;padding:clamp(2rem,5vw,4rem) 0 2rem}
+.hero .eyebrow {font:600 .8rem var(--mono);letter-spacing:.12em;color:var(--amber)}
+.hero h1 {margin:.25em auto;max-width:100%;font-size:clamp(2.35rem,6.2vw,5.4rem);letter-spacing:-.06em;line-height:1.1;text-wrap:balance;overflow-wrap:anywhere}
+.hero .lead {margin:1.3rem auto;max-width:44rem;text-wrap:balance}
+.cta {justify-content:center}
+.btn {border-radius:999px;cursor:pointer;font:600 .94rem/1.6 system-ui;transition:transform .18s ease}
+.btn:hover {transform:translateY(-2px)}
+.heroart img,.demo img,#desktop picture img {border-radius:22px;box-shadow:0 18px 54px #0002}
+.demo {text-align:center;margin:2rem auto 3rem}
+section {padding-block:3.5rem}
+h2 {font-size:clamp(1.8rem,3.4vw,2.8rem);letter-spacing:-.04em;line-height:1.18}
+.card {border-radius:18px;padding:1.5rem}
+.numbers {display:grid;grid-template-columns:repeat(4,1fr);gap:.8rem;margin:1rem 0}
+.numbers strong {display:block;letter-spacing:-.05em;font-size:clamp(1.2rem,2.6vw,2.1rem);color:var(--amber)}
+.numbers span {color:var(--muted);font-size:.86rem}
+#compare td,#compare th {width:50%;padding:1rem;overflow-wrap:anywhere}
+#compare td+td,#compare th+th {background:var(--panel)}
+@media(max-width:60rem){header.top nav{display:none}.numbers{grid-template-columns:repeat(2,1fr)}.numbers .card{padding:1rem}}
+@media(max-width:35rem){header.top{padding:.6rem 0;gap:.25rem}.hero .lead{font-size:1rem}.heroart img,.demo img{border-radius:12px}.cta .btn{font-size:.85rem}section{padding-block:2rem}.wrap{overflow-wrap:anywhere}header select{max-width:45%}}
 </style>
 </head>
 <body>
 <a class="skip" href="#main"><span data-i18n="skip">Skip to content</span></a>
 <header class="wrap top">
-  <a class="brand" href="./"><img src="logo-mark.svg" width="32" height="32" alt=""> Kestrel</a>
+  <a class="brand" href="./"><img src="logo-mark-180.png" width="32" height="32" alt=""> Kestrel</a>
   <nav>
     <a href="#features"><span data-i18n="features">Features</span></a>
     <a href="#desktop">Kestrel Desktop</a>
     <a href="#install"><span data-i18n="install">Install</span></a>
-    <a href="#docker">Docker</a>
     <a href="#cli">CLI</a>
-    <a href="#architecture"><span data-i18n="architecture">Architecture</span></a>
-    <a href="#privacy"><span data-i18n="privacy">Privacy and limits</span></a>
-    <a href="#verified"><span data-i18n="verified">Benchmarks</span></a>
   </nav>
   <select id="language" aria-label="Language">
     <option value="en" lang="en">English</option>
@@ -129,25 +150,28 @@ select { font: inherit; color: var(--text); background: var(--panel); padding: .
 <main id="main" class="wrap">
   <div class="hero">
     <div>
-      <p class="eyebrow">127.0.0.1:8787 · Rust · MIT</p>
-      <h1><span data-i18n="headline">A local gateway that checks every AI request before it reaches the model.</span></h1>
+      <p class="eyebrow">KESTREL  /  0.4.0  ·  RUST  ·  MIT</p>
+      <h1><span data-i18n="headline">Hover → Route → Guard.</span></h1>
       <p class="lead"><span data-i18n="intro">Keep your client’s models and reasoning settings. Connect Claude Code, Codex or OpenCode, enforce task budgets and choose exactly when Kestrel may switch upstreams.</span></p>
       <div class="cta">
-        <a class="btn primary" href="#install"><span data-i18n="install">Install</span></a>
-        <a class="btn" href="#desktop">Kestrel Desktop</a>
-        <a class="btn" href="https://github.com/wunianze666-netizen/kestrel">GitHub</a>
-        <a class="btn" href="https://github.com/wunianze666-netizen/kestrel/releases"><span data-i18n="release">Releases</span></a>
+        <button class="btn primary" id="copy">⧉ <span data-i18n="copyInstall">Copy install command</span></button>
+        <a class="btn" href="https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.4.0"><span data-i18n="download">Download</span> Desktop ↗</a>
+        <a class="btn" href="https://github.com/wunianze666-netizen/kestrel">GitHub ↗</a>
       </div>
     </div>
   </div>
   <div class="heroart">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="hero-dark.svg">
-      <img src="hero.svg" width="1200" height="530" alt="Claude Code · Codex · OpenCode → Kestrel → API">
+      <source media="(prefers-color-scheme: dark)" srcset="hero-dark.webp">
+      <img src="hero-light.webp" width="1440" height="810" alt="Claude Code · Codex · OpenCode → Kestrel → API">
     </picture>
   </div>
   <section id="desktop">
     <h2>Kestrel Desktop</h2>
+    <figure class="demo">
+      <img src="desktop-demo.gif" width="1060" height="768" alt="Claude Code + Codex · HTTP 503 → 200 → 400">
+      <figcaption class="caption" data-i18n="mock">Recorded with a local mock server</figcaption>
+    </figure>
     <p><span data-i18n="wiring">Desktop and the CLI use the same endpoint overrides. Close clients first. Connect backs up each file to .kestrel.bak and writes a .kestrel.json marker. Disconnect restores original bytes or removes a newly created file. If a file changed, reconcile edits manually. Doctor checks the port, TCP latency and client wiring. Use --home DIR for an isolated setup.</span></p>
     <p><span data-i18n="desktopText">Start and stop the same kestrel binary with Tauri 2, write settings as with kestrel init, copy client commands and edit budgets and the duplicate window. The dashboard polls GET /kestrel/status every second for task budgets, connectivity, p50/p99 latency and recent requests. Blocked requests appear in red with reasons. The app follows the system theme and offers eight languages in the header.</span></p>
     <picture>
@@ -158,10 +182,25 @@ select { font: inherit; color: var(--text); background: var(--panel); padding: .
       <div>
         <p>macOS arm64 (.dmg) · Windows x64 (.msi, .exe) · Linux x64 (.AppImage, .deb)</p>
         <p><span data-i18n="artifacts">The installers are unsigned. macOS Gatekeeper and Windows SmartScreen may show warnings.</span></p>
-        <a class="btn" href="https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.3.0">Kestrel Desktop v0.3.0 ↗</a>
+        <a class="btn" href="https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.4.0">Kestrel Desktop v0.4.0 ↗</a>
       </div>
       <a href="app-wizard-light.png"><img src="app-wizard-light.png" data-alt="wizardTitle" alt="Set up Kestrel"></a>
     </div>
+  </section>
+  <section id="compare">
+    <h2>Magpie / API → Kestrel</h2>
+    <div class="numbers">
+      <div class="card"><strong>3.84 MiB</strong><span data-i18n="binary">Binary</span></div>
+      <div class="card"><strong>2.08 ms</strong><span data-i18n="startup">Startup</span> · p50</div>
+      <div class="card"><strong>+51 µs</strong><span>JSON · p50</span></div>
+      <div class="card"><strong>3.80 MiB</strong><span>RAM · <span data-i18n="idle">idle</span></span></div>
+    </div>
+    <p class="caption">macOS arm64 · v0.4.0 · 8.73 MiB <span data-i18n="loaded">after load</span> · <a href="https://github.com/wunianze666-netizen/kestrel/blob/main/docs/releases/v0.4.0.md">v0.4.0 ↗</a></p>
+    <table><thead><tr><th>Magpie / Raw API</th><th>Kestrel</th></tr></thead><tbody>
+      <tr><td data-i18n="pain1"></td><td data-i18n="gain1"></td></tr>
+      <tr><td data-i18n="pain2"></td><td data-i18n="gain2"></td></tr>
+      <tr><td data-i18n="pain3"></td><td data-i18n="gain3"></td></tr>
+    </tbody></table>
   </section>
   <section id="features">
     <h2><span data-i18n="features">Features</span></h2>
@@ -215,10 +254,13 @@ claude</code></pre>
         <p><a href="https://github.com/wunianze666-netizen/kestrel/blob/main/docs/deployment.md"><span data-i18n="guide">Deployment</span></a> · <a href="https://github.com/wunianze666-netizen/kestrel/blob/main/docs/support-matrix.md"><span data-i18n="platforms">Supported platforms</span></a></p>
       </div>
     </div>
-    <figure class="demo">
-      <img src="demo.svg" width="1080" height="619" alt="kestrel init → kestrel serve → HTTP 200 / HTTP 400 → /healthz">
-      <figcaption class="caption"><span data-i18n="mock">Recorded with a local mock server</span> · <code>scripts/brand/demo.py</code></figcaption>
-    </figure>
+    <pre><code>kestrel up
+kestrel connect codex
+kestrel doctor
+kestrel status --json
+kestrel disconnect codex
+kestrel down</code></pre>
+    <p><span data-i18n="custom"></span> → <code>codex --profile kestrel</code> · <code>OPENAI_API_KEY</code></p>
   </section>
   <section id="docker">
     <h2>Docker</h2>
@@ -275,7 +317,7 @@ kestrel serve --max-task-requests 16 --duplicate-window-ms 2000</code></pre>
       <p><span data-i18n="live">Two live Responses API calls returned OK. Direct and failover times below include provider latency. These are individual observations.</span></p>
       <p>2026-12-22 · codex/gpt-6.2-sol · HTTP 200 × 2 · 1.71 s / 8.91 s · input 5507 + output 5 · HTTP 400 ≤ 3 ms · x-should-retry: false</p>
       <h3>JSON +51 µs p50 · SSE +82 µs p50</h3>
-      <p>15.3k / 7.4k req/s · 3.6–5.8 MiB RSS</p>
+      <p>v0.3.0 · 15.3k / 7.4k req/s · 3.6–5.8 MiB RSS</p>
       <p><span data-i18n="benchmark">Apple M5, local mock with immediate replies. Model time excluded. The diagram illustrates the request path.</span></p>
       <pre><code>cargo run --release --example overhead</code></pre>
       <p><span data-i18n="tests">Local tests replay real client requests without a model or internet once dependencies are installed.</span> <code>tests/clients.rs</code></p>
