@@ -6,7 +6,7 @@
 
 ### モデルに届く前に、すべての AI リクエストをローカルでチェック。
 
-**Rust 製の単一バイナリで Claude Code、Codex、OpenCode を OpenAI または Anthropic 互換の API 1 つに接続します。タスクごとに上限を設け、重複リクエストを拒否し、SSE ストリームの異常を検出します。**
+**モデル一覧と推論設定はそのまま。Claude Code、Codex、OpenCode を接続し、タスクごとの上限と明示的な転送先の切り替えを管理できます。**
 
 [![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?sort=semver&color=C4521F)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![License](https://img.shields.io/github/license/wunianze666-netizen/kestrel?color=7E93A8)](LICENSE) [![Rust](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fwunianze666-netizen%2Fkestrel%2Fmain%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&prefix=%E2%89%A5%20&label=rust&logo=rust&color=1C2733)](Cargo.toml)
 
@@ -21,15 +21,45 @@
 <div align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg" />
-  <img src="assets/hero.svg" alt="Rust 製の単一バイナリで Claude Code、Codex、OpenCode を OpenAI または Anthropic 互換の API 1 つに接続します。タスクごとに上限を設け、重複リクエストを拒否し、SSE ストリームの異常を検出します。 JSON +51 µs p50 · SSE +82 µs p50 · 15.3k / 7.4k req/s · 3.6–5.8 MiB RSS" width="1200" />
+  <img src="assets/hero.svg" alt="モデル一覧と推論設定はそのまま。Claude Code、Codex、OpenCode を接続し、タスクごとの上限と明示的な転送先の切り替えを管理できます。 JSON +51 µs p50 · SSE +82 µs p50 · 15.3k / 7.4k req/s · 3.6–5.8 MiB RSS" width="1200" />
 </picture>
 </div>
+
+## Magpie よりも機能を絞った理由
+
+モデル名と /v1/models を変更せず転送します。同期ずれを招く独自カタログ、プラグイン市場、MCP Hub、自動分類器はありません。通常は API 1 つで十分で、必要な場合だけプロトコル別に設定できます。
+
+デスクトップと CLI は同じ接続設定を使います。クライアントを終了してから接続すると、各ファイルに .kestrel.bak と .kestrel.json が付きます。解除すると元のバイト列を復元し、新規ファイルは削除します。変更があれば手動で統合してください。doctor はポート、TCP 遅延と接続設定を確認します。隔離には --home DIR を使います。
+
+```sh
+kestrel init --upstream http://127.0.0.1:8080
+kestrel connect all
+kestrel doctor
+kestrel serve --anthropic-upstream http://127.0.0.1:8081 --openai-upstream http://127.0.0.1:8082 --fallback http://127.0.0.1:8083,http://127.0.0.1:8084
+```
+
+`kestrel connect <claude|codex|opencode|all>` · `kestrel disconnect <claude|codex|opencode|all>` · `kestrel doctor --home DIR`
+
+| CLI | 環境変数 | API |
+| --- | --- | --- |
+| `--anthropic-upstream` | `KESTREL_ANTHROPIC_UPSTREAM` | /v1/messages |
+| `--openai-upstream` | `KESTREL_OPENAI_UPSTREAM` | /v1/responses · /v1/chat/completions · /v1/models |
+| `--fallback` | `KESTREL_FALLBACK_UPSTREAMS` | URL,URL |
+
+接続失敗、タイムアウト、HTTP 429/502/503/504、明示的な枠の超過（402/422）の場合のみ順に切り替えます。配信開始後や空の HTTP 200 では切り替えません。タイムアウト時も元のサーバーで処理済みの可能性があります。 **信頼できる転送先のみ指定してください。各転送先に元の本文と Authorization または x-api-key が送られます。テレメトリはありません。**
+
+`GET /kestrel/status` → `upstreams`, `current_upstream`, `failover_count`, `failovers` · [CLI / Desktop](docs/architecture.md)
+
+実際の Responses API 呼び出し 2 回で OK を確認しました。直接転送と切り替え時の値は転送先の遅延を含む単発の観測です。
+
+2026-12-22 · codex/gpt-6.2-sol · HTTP 200 × 2 · 1.71 s / 8.91 s · input 5507 + output 5 · HTTP 400 ≤ 3 ms · x-should-retry: false
+
 
 - **利用上限** — 本文のバイト数をリクエストごとに、合計バイト数と回数を X-Kestrel-Task-Id ごとに制限します。HTTP 400 の error.message に変更すべき引数を示し、reason、estimate、limit を返します。
 - **重複の防止** — メソッド、パス、クエリ、認証情報、タスク、本文が同じリクエストが一定期間内の上限を超えると、転送前に拒否します（duplicate_request）。
 - **JSON / SSE** — JSON と SSE はバイト順を維持します。ツールの差分がないまま tool_calls で終了した場合や転送先との接続が切れた場合はエラーで終了し、配信開始後は再試行しません。
 
-> 上限はリクエスト数と本文のバイト数で判定します。出力バイト数と報告されたトークン数は統計専用です。推定値は請求額や削減額を示すものではありません。 メモリ上限は 4096 タスクと 4096 件の有効なダイジェストで、再起動時に消去します。複数の転送先への振り分け、負荷分散、組み込み認証、モデル実行には対応せず、Magpie の全機能は代替できません。
+> 上限はリクエスト数と本文のバイト数で判定します。出力バイト数と報告されたトークン数は統計専用です。推定値は請求額や削減額を示すものではありません。 再起動でリセットされ、最大 4096 タスクと 4096 件のダイジェストを保持します。組み込み認証と負荷分散はありません。
 
 <div align="center">
 <img src="assets/demo.svg" alt="kestrel init → kestrel serve → HTTP 200 / HTTP 400 → /healthz" width="900" />
@@ -49,7 +79,7 @@ curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/sc
 kestrel --version
 ```
 
-必要に応じて表示された `export PATH=...` で `~/.local/bin` を追加してください。バージョン指定は `... | sh -s v0.2.0`
+必要に応じて表示された `export PATH=...` で `~/.local/bin` を追加してください。バージョン指定は `... | sh -s v0.3.0`
 
 Windows x86_64 — ZIP と .sha256 をダウンロードし、Get-FileHash で検証します。 [デプロイ手順](docs/deployment.md#install-a-github-release)
 
@@ -66,13 +96,13 @@ kestrel serve
 
 `http://127.0.0.1:8787` · `curl http://127.0.0.1:8787/healthz` — GET /healthz の 200 ok はゲートウェイの稼働のみを示し、転送先や認証情報は検証しません。
 
-既定ではローカルのみです。Claude Code（Anthropic）と Codex / OpenCode（OpenAI）を別々の提供元に接続するには、もう 1 つ起動します。両 API 対応の転送先なら 1 つで十分です。
+モデル名と /v1/models を変更せず転送します。同期ずれを招く独自カタログ、プラグイン市場、MCP Hub、自動分類器はありません。通常は API 1 つで十分で、必要な場合だけプロトコル別に設定できます。
 
-`kestrel serve --listen 127.0.0.1:8788 --upstream https://api.openai.com`
+
 
 ### 3. クライアント接続
 
-キーはクライアントで管理します。キーファイルは読まず、Authorization と x-api-key は --upstream にだけそのまま転送します。テレメトリはありません。
+信頼できる転送先のみ指定してください。各転送先に元の本文と Authorization または x-api-key が送られます。テレメトリはありません。
 
 **Claude Code** (Anthropic Messages API, `x-api-key`)
 
@@ -166,7 +196,7 @@ curl --fail http://127.0.0.1:8787/healthz
   <img src="docs/screenshots/app-dashboard-light.png" alt="Kestrel Desktop · ダッシュボード" width="900" />
 </picture>
 
-[Kestrel Desktop v0.2.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.2.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+[Kestrel Desktop v0.3.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.3.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
 
 インストーラーは未署名のため、macOS Gatekeeper や Windows SmartScreen で警告が表示される場合があります。
 
@@ -249,7 +279,7 @@ cargo run --release --locked --example overhead -- target/release/kestrel
 ## プライバシーと制限
 
 - stderr の JSON ログ（request、response_usage）にクエリ、本文、プロンプト、モデル出力、認証情報、生のタスク ID は残しません。
-- 接続失敗だけを再試行し、試行回数は --max-attempts と 1 + --retries の小さい方までです。上限で 502 を返し、転送先の HTTP エラーはそのまま中継します。
+- 接続失敗、タイムアウト、HTTP 429/502/503/504、明示的な枠の超過（402/422）の場合のみ順に切り替えます。配信開始後や空の HTTP 200 では切り替えません。タイムアウト時も元のサーバーで処理済みの可能性があります。
 - 使用量の解析対象は非圧縮 JSON の先頭 1 MiB までです。SSE は各イベント最大 1 MiB で、圧縮時は unsupported_sse_encoding を返します。
 - HTTP → `x-kestrel-estimate-bytes`, `x-kestrel-limit-bytes` · `X-Kestrel-Task-Id` → `x-kestrel-task-requests`, `x-kestrel-task-input-bytes`
 - HTTP 400 → `request_bytes_exceeded`, `task_requests_exceeded`, `task_input_bytes_exceeded`, `duplicate_request`, `duplicate_tracker_capacity`

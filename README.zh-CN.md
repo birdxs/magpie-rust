@@ -6,7 +6,7 @@
 
 ### 守在每个 AI 请求前面的本地网关，请求到达模型之前先过它这一关。
 
-**单个 Rust 二进制，服务 Claude Code、Codex 和 OpenCode：任务级预算、重复请求阻断、SSE 流检查，转发到一个 OpenAI 或 Anthropic 兼容上游。**
+**保留客户端原有的模型和推理档位。一键接入 Claude Code、Codex 或 OpenCode，按任务设硬预算，只有指定备选后才允许切换上游。**
 
 [![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?sort=semver&color=C4521F)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![License](https://img.shields.io/github/license/wunianze666-netizen/kestrel?color=7E93A8)](LICENSE) [![Rust](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fwunianze666-netizen%2Fkestrel%2Fmain%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&prefix=%E2%89%A5%20&label=rust&logo=rust&color=1C2733)](Cargo.toml)
 
@@ -25,6 +25,36 @@
 </picture>
 </div>
 
+## 为什么比 Magpie 做得更少？
+
+Kestrel 原样转发模型名和 /v1/models，不维护容易失步的目录，也不内置插件市场、MCP Hub 或自动分类器。默认只需一个 API，需要时再按协议分流。
+
+桌面端和 CLI 共用接线逻辑。先关闭客户端。接入时逐文件备份到 .kestrel.bak，并写入 .kestrel.json 标记。断开时原样还原或删除本次新建的文件。若文件被另行修改，需先手动合并。doctor 检查端口、TCP 延迟和接入状态。用 --home DIR 隔离环境。
+
+```sh
+kestrel init --upstream http://127.0.0.1:8080
+kestrel connect all
+kestrel doctor
+kestrel serve --anthropic-upstream http://127.0.0.1:8081 --openai-upstream http://127.0.0.1:8082 --fallback http://127.0.0.1:8083,http://127.0.0.1:8084
+```
+
+`kestrel connect <claude|codex|opencode|all>` · `kestrel disconnect <claude|codex|opencode|all>` · `kestrel doctor --home DIR`
+
+| CLI | 环境变量 | API |
+| --- | --- | --- |
+| `--anthropic-upstream` | `KESTREL_ANTHROPIC_UPSTREAM` | /v1/messages |
+| `--openai-upstream` | `KESTREL_OPENAI_UPSTREAM` | /v1/responses · /v1/chat/completions · /v1/models |
+| `--fallback` | `KESTREL_FALLBACK_UPSTREAMS` | URL,URL |
+
+只在连接失败、超时、HTTP 429/502/503/504 或明确额度耗尽（402/422）时按序切换。流开始后或 HTTP 200 空回复绝不切换。超时不代表首个服务器没有处理请求。 **只配置可信地址。每次尝试都会转发原始请求体和 Authorization 或 x-api-key。无遥测。**
+
+`GET /kestrel/status` → `upstreams`, `current_upstream`, `failover_count`, `failovers` · [CLI / Desktop](docs/architecture.md)
+
+两次真实 Responses API 请求均返回 OK。以下直连与故障转移耗时包含上游延迟，仅为单次观察。
+
+2026-12-22 · codex/gpt-6.2-sol · HTTP 200 × 2 · 1.71 s / 8.91 s · input 5507 + output 5 · HTTP 400 ≤ 3 ms · x-should-retry: false
+
+
 <div align="center">
 <img src="assets/demo.svg" alt="终端演示：kestrel init 写入配置，kestrel serve 在 127.0.0.1:8787 启动，一次请求返回 HTTP 200，一次超预算请求返回 HTTP 400 并提示调大 --max-request-bytes，/healthz 返回 ok。" width="900" />
 <br /><sub>由 <a href="scripts/brand/demo.py"><code>scripts/brand/demo.py</code></a> 以无界面方式对本地 mock 上游录制的真实会话。</sub>
@@ -32,7 +62,7 @@
 
 > Kestrel 统计的是**请求体字节数**，以及上游主动报告的模型 token。这些都是用于护栏的用量估算，不是真实账单，也不代表费用。
 
-Kestrel 不是 Magpie 的完整替代品。它只覆盖本地转发、预算、重复阻断和 SSE 检查。默认只监听本机 `127.0.0.1`，不记录完整 prompt 或请求体。
+重启清空内存，最多 4096 个任务和 4096 个活跃摘要。无内置鉴权或负载均衡。
 
 <a id="start"></a>
 
@@ -51,7 +81,7 @@ Linux x86_64 和 macOS arm64 可以安装 [GitHub Release](https://github.com/wu
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh             # 最新版本
-curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh -s v0.2.0  # 指定版本
+curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh -s v0.3.0  # 指定版本
 ```
 
 如果提示 `~/.local/bin` 不在 `PATH` 中，按提示执行那行 `export PATH=...`。
@@ -74,7 +104,7 @@ Kestrel 桌面版（`app/`，Tauri 2）包装同一个 `kestrel` 二进制：一
   <img src="docs/screenshots/app-dashboard-zh-light.png" alt="Kestrel 桌面版面板：上游可连接、p50 和 p99 延迟、三个任务预算进度条（其中一个已用满），以及请求列表，两条被拦下的请求标红并显示原因。" width="900" />
 </picture>
 
-[Kestrel Desktop v0.2.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.2.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+[Kestrel Desktop v0.3.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.3.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
 
 安装包未签名，macOS Gatekeeper 和 Windows SmartScreen 可能会显示警告。本地构建：
 
@@ -104,7 +134,7 @@ kestrel serve                                   # 监听 http://127.0.0.1:8787
 
 ## 接入客户端
 
-密钥由客户端管理。Claude Code 使用 Anthropic API，Codex 和 OpenCode 使用 OpenAI API。若要直连两家服务商，需另开一个实例，例如 `kestrel serve --listen 127.0.0.1:8788 --upstream https://api.openai.com`，并将对应客户端的端口改为 8788。若上游同时支持两种 API，只需一个实例。
+只配置可信地址。每次尝试都会转发原始请求体和 Authorization 或 x-api-key。无遥测。
 
 **Claude Code** (Anthropic Messages API, `x-api-key`)
 
@@ -219,7 +249,7 @@ curl -s http://127.0.0.1:8787/v1/chat/completions \
 - **单请求预算**：按请求体字节计量。正常转发的响应带 `x-kestrel-estimate-bytes` 和 `x-kestrel-limit-bytes`。超限返回 400 和 `x-should-retry: false`，错误 JSON 含可读的 `error.message`（说明该调哪个参数）以及 `reason`、`estimate`、`limit` 和 `unit`。返回 400 而不是 429，是因为 Claude Code、Codex 和 OpenCode 会把 429 当作上游限流反复重试或隐藏原因。没有 Content-Length 时，拒绝响应里的字节估算是已知下界。
 - **任务预算**：同一任务的并发请求共用累计请求次数和请求体字节额度。额度在连接上游前扣除，连接失败后不退回。被预算或重复检测拒绝的请求不计入额度。超限时 `reason` 为 `task_requests_exceeded` 或 `task_input_bytes_exceeded`。
 - **重复阻断**：摘要由方法、路径与查询串、客户端凭据（`Authorization` 和 `x-api-key`）、任务身份和原始请求体组成。窗口从首次收到该摘要时起算，达到 `--max-identical-requests` 后返回 400（`duplicate_request`）。最多跟踪 4096 个活跃摘要，容量用尽时返回 `duplicate_tracker_capacity`。
-- **重试**：只有上游连接失败会重试，次数同时受 `--max-attempts` 和 `1 + --retries` 约束，耗尽后返回带计数的 502。上游的 HTTP 错误码和响应体原样转发。
+- **重试**：只有上游连接失败会重试，次数同时受 `--max-attempts` 和 `1 + --retries` 约束，耗尽后返回带计数的 502。最终上游的 HTTP 错误码和响应体原样转发。
 - **SSE 保护**：逐事件转发，保留原始字节顺序。如果某个 choice 以 `tool_calls` 结束但没有可用的工具增量，网关会丢弃该结束事件，并以响应体错误中断连接（`empty_tool_calls`）。上游中途断开也会以响应体错误传给客户端。流开始后不再重试。
 - **用量统计**：stderr 的 `response_usage` 事件记录写出的响应体字节数、响应是否完整、上游报告的 token，以及任务累计值。缺失字段记为 `null`。输出字节和 token 只做统计，不参与额度判断。
 
@@ -228,7 +258,7 @@ curl -s http://127.0.0.1:8787/v1/chat/completions \
 - 所有状态只存在进程内存中，重启即清零。最多接纳 4096 个任务。
 - 预算单位是请求体字节，不是 token，也不是金额。
 - JSON 用量解析最多检查 1 MiB 未压缩响应体。SSE 要求未压缩，且单个事件不超过 1 MiB，压缩的 SSE 会返回 `unsupported_sse_encoding`。
-- 命令行网关可独立运行，任务状态不持久化、没有多上游路由或负载均衡，也不自带鉴权。
+- 重启清空内存，最多 4096 个任务和 4096 个活跃摘要。无内置鉴权或负载均衡。
 - 不是 Magpie 的完整替代品。
 
 <a id="help"></a>

@@ -214,3 +214,80 @@ impl Drop for Gateway {
         self.stop();
     }
 }
+
+/// Only expose enumerated sidecar operations to the webview.
+pub fn wiring(
+    binary: &Path,
+    config: &Path,
+    home: Option<&Path>,
+    action: &str,
+    client: &str,
+) -> Result<serde_json::Value, String> {
+    let mut cmd = command(binary);
+    cmd.env("KESTREL_CONFIG", config);
+    if let Some(home) = home {
+        cmd.arg("--home").arg(home);
+    }
+    match action {
+        "connect" | "disconnect" if matches!(client, "claude" | "codex" | "opencode" | "all") => {
+            cmd.args([action, client]);
+        }
+        "doctor" => {
+            cmd.arg("doctor");
+        }
+        "clients" => {
+            cmd.args(["doctor", "--clients-only"]);
+        }
+        _ => return Err("invalid client action".into()),
+    }
+    let output = cmd.output().map_err(|e| e.to_string())?;
+    if !output.status.success() {
+        return Err(clean(&String::from_utf8_lossy(&output.stderr)));
+    }
+    serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())
+}
+
+fn add_routes(cmd: &mut Command, routes: &std::collections::BTreeMap<String, String>) {
+    for key in [
+        "upstream",
+        "anthropic-upstream",
+        "openai-upstream",
+        "fallback",
+    ] {
+        if let Some(v) = routes.get(key).filter(|s| !s.trim().is_empty()) {
+            cmd.arg(format!("--{key}={}", v.trim()));
+        }
+    }
+}
+
+pub fn diagnose(
+    binary: &Path,
+    config: &Path,
+    routes: &std::collections::BTreeMap<String, String>,
+) -> Result<serde_json::Value, String> {
+    let mut cmd = command(binary);
+    cmd.env("KESTREL_CONFIG", config)
+        .arg("doctor")
+        .arg("--preview");
+    add_routes(&mut cmd, routes);
+    let output = cmd.output().map_err(|e| e.to_string())?;
+    if !output.status.success() {
+        return Err(clean(&String::from_utf8_lossy(&output.stderr)));
+    }
+    serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())
+}
+
+pub fn configure(
+    binary: &Path,
+    config: &Path,
+    routes: &std::collections::BTreeMap<String, String>,
+) -> Result<(), String> {
+    let mut cmd = command(binary);
+    cmd.env("KESTREL_CONFIG", config).arg("configure");
+    add_routes(&mut cmd, routes);
+    let output = cmd.output().map_err(|e| e.to_string())?;
+    if !output.status.success() {
+        return Err(clean(&String::from_utf8_lossy(&output.stderr)));
+    }
+    Ok(())
+}

@@ -128,3 +128,49 @@ fn start_reports_port_in_use_and_bad_upstream() {
     let error = gateway::init(&binary, &path, "http://127.0.0.1:9/v1", &listen, "m").unwrap_err();
     assert!(error.contains("drop the trailing /v1"), "{error}");
 }
+
+#[test]
+fn client_overrides_round_trip_with_isolated_home() {
+    let Some(binary) = binary() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    let path = home.join(".config/kestrel/kestrel.env");
+    let codex = home.join(".codex/config.toml");
+    std::fs::create_dir_all(codex.parent().unwrap()).unwrap();
+    let original = "# keep this\nmodel = \"original\"\nmodel_reasoning_effort = \"high\"\n";
+    std::fs::write(&codex, original).unwrap();
+    gateway::init(&binary, &path, "http://127.0.0.1:9", "127.0.0.1:8811", "m").unwrap();
+    for action in ["connect", "connect", "disconnect", "disconnect"] {
+        gateway::wiring(&binary, &path, Some(home), action, "all").unwrap();
+        let status = gateway::wiring(&binary, &path, Some(home), "clients", "all").unwrap();
+        for client in ["claude", "codex", "opencode"] {
+            assert_eq!(status["clients"][client], action == "connect");
+        }
+        if action == "connect" {
+            let text = std::fs::read_to_string(&codex).unwrap();
+            assert!(text.contains("8811/v1") && text.contains("model_reasoning_effort"));
+        }
+    }
+    assert_eq!(std::fs::read_to_string(codex).unwrap(), original);
+    assert!(!home.join(".claude/settings.json").exists());
+    assert!(!home.join(".config/opencode/opencode.json").exists());
+}
+
+#[test]
+fn saving_can_clear_route_overrides() {
+    let Some(binary) = binary() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("kestrel.env");
+    let listen = free_port();
+    gateway::init(&binary, &config, "http://127.0.0.1:9", &listen, "m").unwrap();
+    let mut routes = std::collections::BTreeMap::from([
+        ("upstream".into(), mock_upstream()),
+        ("fallback".into(), "http://127.0.0.1:9".into()),
+    ]);
+    gateway::configure(&binary, &config, &routes).unwrap();
+    assert!(config::load(&config).routes["fallback"].contains(":9"));
+    routes.remove("fallback");
+    gateway::configure(&binary, &config, &routes).unwrap();
+    assert_eq!(config::load(&config).routes["fallback"], "");
+    assert_eq!(config::load(&config).listen, listen);
+}

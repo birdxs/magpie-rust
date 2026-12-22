@@ -5,7 +5,34 @@ All notable changes to Kestrel are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-22
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- Optional Anthropic and OpenAI routes plus ordered, explicit fallback URLs.
+  Each request starts at its selected primary. Connection failures, pre-header
+  timeouts, HTTP 429/502/503/504 and explicit 402/422 quota exhaustion can
+  advance the route. Empty successes and started streams never trigger replay.
+- Per-target TCP checks, last response target and recent failover events in
+  the local status API, structured logs and the eight-language desktop UI.
+- Reversible endpoint setup for Claude Code, Codex and OpenCode through
+  `connect`, `disconnect` and `doctor`. Existing model lists and reasoning
+  settings stay under client control. Desktop uses the same CLI sidecar.
+- Two live Responses API checks with `codex/gpt-6.2-sol` returned HTTP 200
+  and OK. Direct forwarding took 1.71 s and one timeout-driven switch took
+  8.91 s. Each response reported 5,507 input and 5 output tokens, matching
+  the task ledger. Local over-budget checks returned HTTP 400 in under 3 ms.
+  These are individual observations including upstream time.
+
+### Fixed
+
+- Honor an explicit HOME before Windows APPDATA in both CLI and Desktop.
+  The previous Windows release test inherited a roaming profile and looked
+  for generated snippets in a different directory. The v0.2.0 tag exists,
+  but its release workflow did not publish installers.
+- Keep the setup and settings forms stable while the dashboard refreshes.
+
+## [0.2.0] - 2026-12-22 (tag only)
 
 ### Added
 
@@ -59,7 +86,8 @@ All notable changes to Kestrel are recorded here. The format follows
 - CLI archives for three platforms, checksums, shell installer, Docker
   Compose, deployment documentation and a static website.
 
-[Unreleased]: https://github.com/wunianze666-netizen/kestrel/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/wunianze666-netizen/kestrel/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/wunianze666-netizen/kestrel/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/wunianze666-netizen/kestrel/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/wunianze666-netizen/kestrel/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.1.0

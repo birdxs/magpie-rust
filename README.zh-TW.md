@@ -6,7 +6,7 @@
 
 ### 守在每個 AI 請求前面的本機閘道，請求到達模型之前先過它這一關。
 
-**單一 Rust 執行檔，服務 Claude Code、Codex 和 OpenCode：任務級預算、重複請求阻斷、SSE 串流檢查，轉發到一個 OpenAI 或 Anthropic 相容上游。**
+**保留用戶端原有的模型與推理設定。一鍵連接 Claude Code、Codex 或 OpenCode，設定每項任務的硬性上限，只有指定備援後才允許切換。**
 
 [![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?sort=semver&color=C4521F)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![License](https://img.shields.io/github/license/wunianze666-netizen/kestrel?color=7E93A8)](LICENSE) [![Rust](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fwunianze666-netizen%2Fkestrel%2Fmain%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&prefix=%E2%89%A5%20&label=rust&logo=rust&color=1C2733)](Cargo.toml)
 
@@ -25,6 +25,36 @@
 </picture>
 </div>
 
+## 為什麼比 Magpie 做得更少？
+
+Kestrel 原樣轉送模型名稱和 /v1/models，不維護容易失去同步的目錄，也不內建外掛市集、MCP Hub 或自動分類器。預設只需一個 API，需要時再依協定分流。
+
+桌面版與 CLI 共用連線設定。請先關閉用戶端。連接時將各檔案備份為 .kestrel.bak 並寫入 .kestrel.json 標記。中斷時會還原原始內容或刪除新建的檔案。若另有修改，請先手動合併。doctor 檢查連接埠、TCP 延遲與連線設定。可用 --home DIR 隔離環境。
+
+```sh
+kestrel init --upstream http://127.0.0.1:8080
+kestrel connect all
+kestrel doctor
+kestrel serve --anthropic-upstream http://127.0.0.1:8081 --openai-upstream http://127.0.0.1:8082 --fallback http://127.0.0.1:8083,http://127.0.0.1:8084
+```
+
+`kestrel connect <claude|codex|opencode|all>` · `kestrel disconnect <claude|codex|opencode|all>` · `kestrel doctor --home DIR`
+
+| CLI | 環境變數 | API |
+| --- | --- | --- |
+| `--anthropic-upstream` | `KESTREL_ANTHROPIC_UPSTREAM` | /v1/messages |
+| `--openai-upstream` | `KESTREL_OPENAI_UPSTREAM` | /v1/responses · /v1/chat/completions · /v1/models |
+| `--fallback` | `KESTREL_FALLBACK_UPSTREAMS` | URL,URL |
+
+僅在連線失敗、逾時、HTTP 429/502/503/504 或明確指出額度用盡（402/422）時依序切換。串流開始後或 HTTP 200 空回應絕不切換。逾時時原伺服器仍可能已處理請求。 **只設定可信任的網址。每次嘗試都會轉送原始請求本文及 Authorization 或 x-api-key。無遙測。**
+
+`GET /kestrel/status` → `upstreams`, `current_upstream`, `failover_count`, `failovers` · [CLI / Desktop](docs/architecture.md)
+
+兩次實際 Responses API 請求均回傳 OK。以下直連與容錯移轉耗時包含上游延遲，僅為個別觀察值。
+
+2026-12-22 · codex/gpt-6.2-sol · HTTP 200 × 2 · 1.71 s / 8.91 s · input 5507 + output 5 · HTTP 400 ≤ 3 ms · x-should-retry: false
+
+
 <div align="center">
 <img src="assets/demo.svg" alt="終端機示範：kestrel init 寫入設定，kestrel serve 在 127.0.0.1:8787 啟動，一次請求返回 HTTP 200，一次超預算請求返回 HTTP 400 並提示調大 --max-request-bytes，/healthz 返回 ok。" width="900" />
 <br /><sub>由 <a href="scripts/brand/demo.py"><code>scripts/brand/demo.py</code></a> 以無介面方式對本地 mock 上游錄製的真實會話。</sub>
@@ -32,7 +62,7 @@
 
 > Kestrel 統計的是**請求本文位元組數**，以及上游主動報告的模型 token。這些都是用於護欄的用量估算，不是真實帳單，也不代表費用。
 
-Kestrel 不是 Magpie 的完整替代品。它只覆蓋本地轉發、預算、重複阻斷和 SSE 檢查。預設只監聽本機 `127.0.0.1`，不記錄完整 prompt 或請求本文。
+重新啟動會清空記憶體，最多 4096 個任務及 4096 個有效摘要。無內建驗證或負載平衡。
 
 <a id="start"></a>
 
@@ -51,7 +81,7 @@ Linux x86_64 和 macOS arm64 可以安裝 [GitHub Release](https://github.com/wu
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh             # 最新版本
-curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh -s v0.2.0  # 指定版本
+curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh -s v0.3.0  # 指定版本
 ```
 
 如果提示 `~/.local/bin` 不在 `PATH` 中，按提示執行那行 `export PATH=...`。
@@ -74,7 +104,7 @@ Kestrel 桌面版（`app/`，Tauri 2）包裝同一個 `kestrel` 執行檔：一
   <img src="docs/screenshots/app-dashboard-zh-light.png" alt="Kestrel 桌面版儀表板：上游可連線、p50 和 p99 延遲、三個任務預算進度條（其中一個已用滿），以及請求列表，兩條被攔下的請求標紅並顯示原因。" width="900" />
 </picture>
 
-[Kestrel Desktop v0.2.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.2.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+[Kestrel Desktop v0.3.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.3.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
 
 安裝檔未經簽署，macOS Gatekeeper 和 Windows SmartScreen 可能會顯示警告。本機建置：
 
@@ -104,7 +134,7 @@ kestrel serve                                   # 監聽 http://127.0.0.1:8787
 
 ## 連接用戶端
 
-金鑰由用戶端管理。Claude Code 使用 Anthropic API，Codex 和 OpenCode 使用 OpenAI API。若要直連兩家服務商，需另開一個執行個體，例如 `kestrel serve --listen 127.0.0.1:8788 --upstream https://api.openai.com`，並將對應用戶端的連接埠改為 8788。若上游同時支援兩種 API，只需一個執行個體。
+只設定可信任的網址。每次嘗試都會轉送原始請求本文及 Authorization 或 x-api-key。無遙測。
 
 **Claude Code** (Anthropic Messages API, `x-api-key`)
 
@@ -219,7 +249,7 @@ curl -s http://127.0.0.1:8787/v1/chat/completions \
 - **單請求預算**：按請求本文位元組計量。正常轉發的回應帶 `x-kestrel-estimate-bytes` 和 `x-kestrel-limit-bytes`。超限返回 400 和 `x-should-retry: false`，錯誤 JSON 含可讀的 `error.message`（說明該調哪個參數）以及 `reason`、`estimate`、`limit` 和 `unit`。返回 400 而不是 429，是因為 Claude Code、Codex 和 OpenCode 會把 429 當作上游限流反覆重試或隱藏原因。沒有 Content-Length 時，拒絕回應裡的位元組估算是已知下界。
 - **任務預算**：同一任務的併發請求共用累計請求次數和請求本文位元組額度。額度在連線上游前扣除，連線失敗後不退回。被預算或重複檢測拒絕的請求不計入額度。超限時 `reason` 為 `task_requests_exceeded` 或 `task_input_bytes_exceeded`。
 - **重複阻斷**：摘要由方法、路徑與查詢字串、用戶端認證資訊（`Authorization` 和 `x-api-key`）、任務身份和原始請求本文組成。視窗從首次收到該摘要時起算，達到 `--max-identical-requests` 後返回 400（`duplicate_request`）。最多跟蹤 4096 個活躍摘要，容量用盡時返回 `duplicate_tracker_capacity`。
-- **重試**：只有上游連線失敗會重試，次數同時受 `--max-attempts` 和 `1 + --retries` 約束，耗盡後返回帶計數的 502。上游的 HTTP 錯誤碼和回應體原樣轉發。
+- **重試**：只有上游連線失敗會重試，次數同時受 `--max-attempts` 和 `1 + --retries` 約束，耗盡後返回帶計數的 502。最终最後上游的 HTTP 錯誤碼和回應體原樣轉發。
 - **SSE 保護**：逐事件轉發，保留原始位元組順序。如果某個 choice 以 `tool_calls` 結束但沒有可用的工具增量，閘道會丟棄該結束事件，並以回應體錯誤中斷連線（`empty_tool_calls`）。上游中途斷開也會以回應體錯誤傳給用戶端。串流開始後不再重試。
 - **用量統計**：stderr 的 `response_usage` 事件記錄寫出的回應體位元組數、回應是否完整、上游報告的 token，以及任務累計值。缺失欄位記為 `null`。輸出位元組和 token 只做統計，不參與額度判斷。
 
@@ -228,7 +258,7 @@ curl -s http://127.0.0.1:8787/v1/chat/completions \
 - 所有狀態只存在程序記憶體中，重啟即清零。最多接納 4096 個任務。
 - 預算單位是請求本文位元組，不是 token，也不是金額。
 - JSON 用量解析最多檢查 1 MiB 未壓縮回應體。SSE 要求未壓縮，且單一事件不超過 1 MiB，壓縮的 SSE 會返回 `unsupported_sse_encoding`。
-- 命令列閘道可獨立執行，任務狀態不持久化、沒有多上游路由或負載均衡，也不自帶身分驗證。
+- 重新啟動會清空記憶體，最多 4096 個任務及 4096 個有效摘要。無內建驗證或負載平衡。
 - 不是 Magpie 的完整替代品。
 
 <a id="help"></a>

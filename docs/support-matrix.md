@@ -25,7 +25,7 @@ are outside the release matrix.
 
 ## Limits
 
-- One upstream and process-local state, with up to 4096 tasks and 4096 active duplicate digests.
+- Optional per-protocol destinations, ordered backups and process-local state, with up to 4096 tasks and 4096 active duplicate digests.
 - Quotas use input bytes and request counts. Response bytes and upstream-reported tokens are recorded as usage.
 - SSE must be uncompressed and individual events have a 1 MiB limit. Usage extraction from JSON inspects up to 1 MiB of uncompressed response data.
-- Kestrel has no built-in listener authentication, persistence, or multi-upstream routing.
+- Kestrel has no built-in listener authentication, persistent budget ledger, or load balancing.

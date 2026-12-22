@@ -33,7 +33,31 @@ fn save_setup(setup: config::SetupInput) -> Result<Value, String> {
 }
 
 #[tauri::command]
-fn save_settings(settings: BTreeMap<String, u64>) -> Result<(), String> {
+async fn wiring(
+    action: String,
+    client: String,
+    routes: Option<BTreeMap<String, String>>,
+) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let binary = gateway::kestrel_binary();
+        let path = config_path()?;
+        if let Some(routes) = routes
+            && action == "doctor"
+        {
+            return gateway::diagnose(&binary, &path, &routes);
+        }
+        gateway::wiring(&binary, &path, None, &action, &client)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn save_settings(
+    settings: BTreeMap<String, u64>,
+    routes: BTreeMap<String, String>,
+) -> Result<(), String> {
+    gateway::configure(&gateway::kestrel_binary(), &config_path()?, &routes)?;
     config::save_settings(&config_path()?, &settings)
 }
 
@@ -63,6 +87,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             load_setup,
             save_setup,
+            wiring,
             save_settings,
             gateway_state,
             start_gateway,

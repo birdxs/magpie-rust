@@ -1,3 +1,6 @@
+mod clients;
+mod paths;
+mod routes;
 mod setup;
 mod sse;
 mod status;
@@ -38,12 +41,15 @@ Settings come from flags, then KESTREL_* environment variables, then the
 config file (KESTREL_CONFIG, default ~/.config/kestrel/kestrel.env).";
 
 /// Local gateway for Claude Code, Codex, and OpenCode: request budgets,
-/// duplicate-request blocking, and SSE stream checks in front of one upstream.
+/// duplicate-request blocking, and SSE stream checks with explicit upstream routing.
 #[derive(Parser)]
 #[command(version, after_help = QUICK_START)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
+    /// Isolate gateway and client configuration under this directory.
+    #[arg(long, global = true, env = "KESTREL_HOME")]
+    home: Option<std::path::PathBuf>,
 }
 
 #[derive(Subcommand)]
@@ -53,6 +59,29 @@ enum Command {
     Serve(Config),
     /// Write a config file plus Codex and OpenCode snippets that point at Kestrel.
     Init(setup::Init),
+    /// Back up client files and set local API endpoints.
+    Connect(clients::Client),
+    /// Restore client files if they have not changed since connect.
+    Disconnect(clients::Client),
+    /// Diagnose client wiring, configuration, port and TCP reachability.
+    Doctor {
+        #[arg(long)]
+        clients_only: bool,
+        /// Test an unsaved set of URLs instead of the saved routes.
+        #[arg(long, requires = "upstream")]
+        preview: bool,
+        #[arg(long,value_parser=upstream_url,requires="preview")]
+        upstream: Option<Url>,
+        #[command(flatten)]
+        routes: routes::Routes,
+    },
+    /// Replace only the routing section of an existing configuration.
+    Configure {
+        #[arg(long,value_parser=upstream_url)]
+        upstream: Url,
+        #[command(flatten)]
+        routes: routes::Routes,
+    },
 }
 
 #[derive(Args)]
@@ -64,6 +93,8 @@ struct Config {
     /// (for example https://api.anthropic.com or http://127.0.0.1:8080).
     #[arg(long, env = "KESTREL_UPSTREAM", value_parser = upstream_url)]
     upstream: Url,
+    #[command(flatten)]
+    routes: routes::Routes,
     /// Largest request body, in bytes, forwarded in a single request.
     #[arg(long, env = "KESTREL_MAX_REQUEST_BYTES", default_value_t = 1_048_576, value_parser = clap::value_parser!(u64).range(1..=67_108_864))]
     max_request_bytes: u64,
@@ -118,16 +149,68 @@ struct Gateway {
     tasks: Arc<task::Ledger>,
     recent: Mutex<HashMap<[u8; 32], (Instant, u32)>>,
     requests: status::Recent,
-    health: Arc<status::Health>,
+    health: Vec<Arc<status::Health>>,
+    history: Mutex<routes::History>,
 }
 
 fn main() -> ExitCode {
-    let config = match setup::load() {
-        Ok(config) => config,
-        Err(err) => return fatal(&err),
+    // Resolve the isolation root before reading any settings.
+    let mut args = std::env::args_os().skip(1);
+    let mut home = std::env::var_os("KESTREL_HOME");
+    let mut subcommand = None;
+    let mut preview = false;
+    while let Some(arg) = args.next() {
+        if arg == "--home" {
+            let Some(path) = args.next() else {
+                return fatal("missing --home directory");
+            };
+            home = Some(path);
+        } else if let Some(value) = arg.to_str().and_then(|v| v.strip_prefix("--home=")) {
+            home = Some(value.into());
+        } else if arg == "--preview" {
+            preview = true;
+        } else if subcommand.is_none() {
+            subcommand = Some(arg);
+        }
+    }
+    if let Some(home) = home {
+        if home.is_empty() {
+            return fatal("empty --home");
+        }
+        // SAFETY: this runs before creating threads, as below.
+        unsafe {
+            for k in setup::KEYS {
+                std::env::remove_var(k);
+            }
+            std::env::set_var(
+                "KESTREL_CONFIG",
+                std::path::PathBuf::from(home).join(".config/kestrel/kestrel.env"),
+            );
+        }
+    }
+    let cmd = subcommand.as_deref().and_then(|s| s.to_str());
+    let replace = cmd == Some("configure") || (cmd == Some("doctor") && preview);
+    let config = if matches!(cmd, Some("configure" | "disconnect")) {
+        None
+    } else {
+        match setup::load() {
+            Ok(config) => config,
+            Err(err) => return fatal(&err),
+        }
     };
+    if replace {
+        // SAFETY: no runtime or threads exist at this point.
+        unsafe {
+            for key in setup::ROUTE_KEYS {
+                std::env::remove_var(key);
+            }
+        }
+    }
     let config_file = config.map(|(path, settings)| {
         for (key, value) in settings {
+            if replace && setup::ROUTE_KEYS.contains(&key.as_str()) {
+                continue;
+            }
             // SAFETY: no other threads exist yet; the runtime starts below.
             unsafe { std::env::set_var(key, value) };
         }
@@ -150,7 +233,32 @@ fn main() -> ExitCode {
         }
         Err(err) => err.exit(),
     };
+    let done = |r: Result<(), String>| match r {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => fatal(&e),
+    };
     match cli.command {
+        Command::Connect(c) => done(clients::run(cli.home, Some((c, true)), false)),
+        Command::Disconnect(c) => done(clients::run(cli.home, Some((c, false)), false)),
+        Command::Doctor {
+            clients_only,
+            upstream,
+            routes,
+            ..
+        } => {
+            if let Some(url) = upstream {
+                // SAFETY: the CLI has not started the runtime yet.
+                unsafe {
+                    std::env::set_var("KESTREL_UPSTREAM", url.as_str());
+                    for (key, value) in setup::parse(&routes.settings()).expect("validated routes")
+                    {
+                        std::env::set_var(key, value);
+                    }
+                }
+            }
+            done(clients::run(cli.home, None, clients_only))
+        }
+        Command::Configure { upstream, routes } => done(setup::configure(upstream, routes)),
         Command::Init(args) => match setup::init(args) {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => fatal(&err),
@@ -196,6 +304,11 @@ async fn serve(
         .build()?;
     let address = listener.local_addr()?;
     let state = Arc::new(Gateway {
+        health: config
+            .targets(None)
+            .iter()
+            .map(|_| Arc::default())
+            .collect(),
         config,
         listen: address,
         started: Instant::now(),
@@ -203,7 +316,7 @@ async fn serve(
         tasks: Arc::default(),
         recent: Mutex::new(HashMap::new()),
         requests: status::Recent::default(),
-        health: Arc::default(),
+        history: Mutex::default(),
     });
     eprintln!(
         "{}",
@@ -218,7 +331,9 @@ async fn serve(
             ),
         })
     );
-    tokio::spawn(Arc::clone(&state.health).watch(state.config.upstream.clone()));
+    for (health, url) in state.health.iter().zip(state.config.targets(None)) {
+        tokio::spawn(Arc::clone(health).watch(url.clone()));
+    }
     let app = Router::new()
         .route("/healthz", get(|| async { "ok\n" }))
         .route("/kestrel/status", get(status::handler))
@@ -536,11 +651,6 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
         }
     };
 
-    let url = format!(
-        "{}{}",
-        state.config.upstream.as_str().trim_end_matches('/'),
-        path
-    );
     let mut headers = end_to_end(&parts.headers);
     headers.remove(task::HEADER);
     headers.remove(header::HOST);
@@ -549,19 +659,74 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
     headers.insert(header::ACCEPT_ENCODING, "identity".parse().unwrap());
     let attempt_limit = state.config.max_attempts.min(state.config.retries + 1);
     let mut attempts = 0;
+    let targets = state.config.targets(Some(route));
+    let mut index = 0;
+    let mut local_attempts = 0;
     let upstream = loop {
+        let target = targets[index];
+        let next = targets.get(index + 1);
         attempts += 1;
-        match state
+        local_attempts += 1;
+        let request = state
             .client
-            .request(parts.method.clone(), &url)
+            .request(
+                parts.method.clone(),
+                format!("{}{}", target.as_str().trim_end_matches('/'), path),
+            )
             .headers(headers.clone())
             .body(body.clone())
-            .send()
-            .await
-        {
-            Ok(response) => break response,
-            Err(err) if err.is_connect() && attempts < attempt_limit => continue,
+            .send();
+        let sent = if let Some(next) = next {
+            match tokio::time::timeout(Duration::from_secs(120), request).await {
+                Ok(result) => result,
+                Err(_) => {
+                    state
+                        .history
+                        .lock()
+                        .unwrap()
+                        .change(target, next, "header_timeout");
+                    index += 1;
+                    local_attempts = 0;
+                    continue;
+                }
+            }
+        } else {
+            request.await
+        };
+        match sent {
+            Ok(response) => {
+                let (response, reason) = if next.is_some() {
+                    routes::classify(response).await
+                } else {
+                    (response, None)
+                };
+                if let (Some(next), Some(reason)) = (next, reason) {
+                    state.history.lock().unwrap().change(target, next, reason);
+                    index += 1;
+                    local_attempts = 0;
+                    continue;
+                }
+                state.history.lock().unwrap().current = Some(target.to_string());
+                break response;
+            }
+            Err(err) if err.is_connect() && local_attempts < attempt_limit => continue,
             Err(err) => {
+                if let Some(next) = next
+                    && (err.is_connect() || err.is_timeout())
+                {
+                    state.history.lock().unwrap().change(
+                        target,
+                        next,
+                        if err.is_timeout() {
+                            "timeout"
+                        } else {
+                            "connect_failed"
+                        },
+                    );
+                    index += 1;
+                    local_attempts = 0;
+                    continue;
+                }
                 if err.is_connect() {
                     state.release_duplicate(duplicate_key);
                 }
@@ -581,7 +746,7 @@ async fn proxy(State(state): State<Arc<Gateway>>, request: Request) -> Response 
                     StatusCode::BAD_GATEWAY,
                     reason,
                     attempts.into(),
-                    attempt_limit.into(),
+                    u64::from(attempt_limit) * targets.len() as u64,
                     "attempts",
                 );
             }

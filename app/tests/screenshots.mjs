@@ -8,7 +8,7 @@ import puppeteer from "puppeteer-core";
 import { firstRunMock, runningMock } from "./mock-status.js";
 
 const dist = resolve("ui/dist");
-const out = resolve("../docs/screenshots");
+const out = resolve(process.env.KESTREL_SHOTS ?? "../docs/screenshots");
 const candidates = [
   process.env.CHROME,
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -55,7 +55,7 @@ async function shot({ name, mock, scheme, lang, tab, width = 1120, height = 780 
   if (name.startsWith("app-dashboard") && !/blocked|已拦截/.test(text)) failures.push(`${name}: no blocked row`);
   if (name.startsWith("app-dashboard") && !text.includes("refactor-42")) failures.push(`${name}: no task`);
   const file = join(out, `${name}.png`);
-  await page.screenshot({ path: file });
+  await page.screenshot({ path: file, fullPage: true });
   console.log("wrote", file);
   await page.close();
 }

@@ -15,7 +15,14 @@ export function createBridge(mock = globalThis.__KESTREL_MOCK__) {
       state.setup = { ...setup, configDir: "~/.config/kestrel", configured: true };
       return { path: "~/.config/kestrel/kestrel.env" };
     },
-    save_settings: ({ settings }) => {
+    wiring: ({ action, client }) => {
+      state.clients ??= {};
+      if (action === "connect" || action === "disconnect") state.clients[client] = action === "connect";
+      return { clients: state.clients, port_available: !state.running, upstreams: state.status?.upstreams ?? [] };
+    },
+    save_settings: ({ settings, routes }) => {
+      state.setup.routes = routes;
+      state.setup.upstream = routes.upstream;
       state.setup = { ...state.setup, settings };
       return null;
     },

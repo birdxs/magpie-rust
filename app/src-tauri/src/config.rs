@@ -1,10 +1,6 @@
 //! Reads and writes the same `kestrel.env` file as `kestrel init`.
 
-use std::{
-    collections::BTreeMap,
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{collections::BTreeMap, fs, path::Path};
 
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +31,7 @@ pub struct Setup {
     pub listen: String,
     pub model: String,
     pub config_dir: String,
+    pub routes: BTreeMap<String, String>,
     pub settings: BTreeMap<String, u64>,
 }
 
@@ -45,20 +42,9 @@ pub struct SetupInput {
     pub model: String,
 }
 
-/// `$KESTREL_CONFIG`, else `$XDG_CONFIG_HOME/kestrel/kestrel.env`, else
-/// `~/.config/kestrel/kestrel.env` (`%APPDATA%\kestrel` on Windows); the same
-/// lookup as the CLI.
-pub fn config_path() -> Option<PathBuf> {
-    let var = |name| std::env::var_os(name).filter(|value| !value.is_empty());
-    if let Some(path) = var("KESTREL_CONFIG") {
-        return Some(path.into());
-    }
-    let base = var("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| var("APPDATA").filter(|_| cfg!(windows)).map(PathBuf::from))
-        .or_else(|| var("HOME").map(|home| Path::new(&home).join(".config")))?;
-    Some(base.join("kestrel").join("kestrel.env"))
-}
+#[path = "../../../src/paths.rs"]
+mod paths;
+pub use paths::config_path;
 
 fn parse(text: &str) -> BTreeMap<String, String> {
     text.lines()
@@ -102,6 +88,14 @@ pub fn load(path: &Path) -> Setup {
         })
         .collect();
     Setup {
+        routes: [
+            ("openai-upstream", "KESTREL_OPENAI_UPSTREAM"),
+            ("anthropic-upstream", "KESTREL_ANTHROPIC_UPSTREAM"),
+            ("fallback", "KESTREL_FALLBACK_UPSTREAMS"),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.into(), values.get(v).cloned().unwrap_or_default()))
+        .collect(),
         configured: values.contains_key("KESTREL_UPSTREAM"),
         upstream: values.get("KESTREL_UPSTREAM").cloned().unwrap_or_default(),
         listen: values

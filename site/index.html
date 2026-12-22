@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Kestrel is a local Rust gateway for Claude Code, Codex and OpenCode: per-task budgets, duplicate-request blocking and SSE checks in front of one OpenAI- or Anthropic-compatible upstream.">
+<meta name="description" content="Keep your client’s models and reasoning settings. Connect Claude Code, Codex or OpenCode, enforce task budgets and choose exactly when Kestrel may switch upstreams.">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32">
 <link rel="icon" href="logo-mark.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="logo-mark-180.png">
@@ -131,7 +131,7 @@ select { font: inherit; color: var(--text); background: var(--panel); padding: .
     <div>
       <p class="eyebrow">127.0.0.1:8787 · Rust · MIT</p>
       <h1><span data-i18n="headline">A local gateway that checks every AI request before it reaches the model.</span></h1>
-      <p class="lead"><span data-i18n="intro">One Rust binary connects Claude Code, Codex and OpenCode to a single OpenAI- or Anthropic-compatible API. Set per-task budgets, block repeated requests and detect broken SSE streams.</span></p>
+      <p class="lead"><span data-i18n="intro">Keep your client’s models and reasoning settings. Connect Claude Code, Codex or OpenCode, enforce task budgets and choose exactly when Kestrel may switch upstreams.</span></p>
       <div class="cta">
         <a class="btn primary" href="#install"><span data-i18n="install">Install</span></a>
         <a class="btn" href="#desktop">Kestrel Desktop</a>
@@ -148,6 +148,7 @@ select { font: inherit; color: var(--text); background: var(--panel); padding: .
   </div>
   <section id="desktop">
     <h2>Kestrel Desktop</h2>
+    <p><span data-i18n="wiring">Desktop and the CLI use the same endpoint overrides. Close clients first. Connect backs up each file to .kestrel.bak and writes a .kestrel.json marker. Disconnect restores original bytes or removes a newly created file. If a file changed, reconcile edits manually. Doctor checks the port, TCP latency and client wiring. Use --home DIR for an isolated setup.</span></p>
     <p><span data-i18n="desktopText">Start and stop the same kestrel binary with Tauri 2, write settings as with kestrel init, copy client commands and edit budgets and the duplicate window. The dashboard polls GET /kestrel/status every second for task budgets, connectivity, p50/p99 latency and recent requests. Blocked requests appear in red with reasons. The app follows the system theme and offers eight languages in the header.</span></p>
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="app-dashboard-dark.png">
@@ -157,7 +158,7 @@ select { font: inherit; color: var(--text); background: var(--panel); padding: .
       <div>
         <p>macOS arm64 (.dmg) · Windows x64 (.msi, .exe) · Linux x64 (.AppImage, .deb)</p>
         <p><span data-i18n="artifacts">The installers are unsigned. macOS Gatekeeper and Windows SmartScreen may show warnings.</span></p>
-        <a class="btn" href="https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.2.0">Kestrel Desktop v0.2.0 ↗</a>
+        <a class="btn" href="https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.3.0">Kestrel Desktop v0.3.0 ↗</a>
       </div>
       <a href="app-wizard-light.png"><img src="app-wizard-light.png" data-alt="wizardTitle" alt="Set up Kestrel"></a>
     </div>
@@ -188,7 +189,7 @@ select { font: inherit; color: var(--text); background: var(--panel); padding: .
       <div class="card">
         <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="6" y="12" width="16" height="12" rx="2" fill="none" style="stroke:var(--amber)" stroke-width="2"/><path d="M9 12V9a5 5 0 0 1 10 0v3" fill="none" style="stroke:var(--amber)" stroke-width="2"/></svg>
         <h3>127.0.0.1</h3>
-        <p><span data-i18n="keys">Keys stay in the client. Kestrel reads no key files and forwards Authorization and x-api-key unchanged to --upstream only. No telemetry.</span></p>
+        <p><span data-i18n="keys">Only configure trusted destinations. Each attempted server receives the original body and Authorization or x-api-key. No telemetry.</span></p>
       </div>
     </div>
   </section>
@@ -226,13 +227,20 @@ claude</code></pre>
 curl --fail http://127.0.0.1:8787/healthz</code></pre>
   </section>
   <section id="cli">
-    <h2>CLI</h2>
+    <h2>CLI · <span data-i18n="focus">Why a smaller scope than Magpie?</span></h2>
+    <p><span data-i18n="scope">Kestrel forwards model names and /v1/models unchanged. It maintains no catalog that could drift, plugin marketplace, MCP Hub or automatic classifier. One API is enough by default. Override routes by protocol only when needed.</span></p>
+    <pre><code>kestrel connect all
+kestrel doctor
+kestrel disconnect all</code></pre>
     <pre><code>kestrel init --upstream http://127.0.0.1:8080
 kestrel serve --max-task-requests 16 --duplicate-window-ms 2000</code></pre>
     <div class="scroll">
       <table>
         <thead><tr><th scope="col" data-i18n="flag">Flag</th><th scope="col" data-i18n="env">Env var</th><th scope="col" data-i18n="default">Default</th></tr></thead>
         <tbody>
+          <tr><td><code>--anthropic-upstream</code></td><td><code>KESTREL_ANTHROPIC_UPSTREAM</code></td><td>—</td></tr>
+          <tr><td><code>--openai-upstream</code></td><td><code>KESTREL_OPENAI_UPSTREAM</code></td><td>—</td></tr>
+          <tr><td><code>--fallback</code></td><td><code>KESTREL_FALLBACK_UPSTREAMS</code></td><td>—</td></tr>
           <tr><td><code>--listen</code></td><td><code>KESTREL_LISTEN</code></td><td><code>127.0.0.1:8787</code></td></tr>
           <tr><td><code>--upstream</code></td><td><code>KESTREL_UPSTREAM</code></td><td data-i18n="required">required</td></tr>
           <tr><td><code>--max-request-bytes</code></td><td><code>KESTREL_MAX_REQUEST_BYTES</code></td><td>1,048,576</td></tr>
@@ -249,21 +257,23 @@ kestrel serve --max-task-requests 16 --duplicate-window-ms 2000</code></pre>
     <h2><span data-i18n="architecture">Architecture</span></h2>
     <div class="flow">Claude Code / Codex / OpenCode <b>→</b> <span data-i18n="budget">Budget limits</span> <b>→</b> <span data-i18n="tasks">Task budgets</span> <b>→</b> <span data-i18n="duplicates">Duplicate blocking</span> <b>→</b> <span data-i18n="upstream">Upstream</span></div>
     <p>JSON / SSE → Kestrel → CLI · response_usage → stderr · <a href="https://github.com/wunianze666-netizen/kestrel/blob/main/docs/architecture.md"><span data-i18n="architecture">Architecture</span></a></p>
-    <p><span data-i18n="limits">Up to 4096 tasks and 4096 active digests in memory, cleared on restart. No multi-server routing, load balancing or built-in authentication. Kestrel does not run models or fully replace Magpie.</span></p>
+    <p><span data-i18n="limits">Memory resets on restart. Maximum 4096 tasks and 4096 active digests. No built-in client authentication or load balancing.</span></p>
   </section>
   <section id="privacy">
     <h2><span data-i18n="privacy">Privacy and limits</span></h2>
     <ul class="facts">
-      <li><span data-i18n="keys">Keys stay in the client. Kestrel reads no key files and forwards Authorization and x-api-key unchanged to --upstream only. No telemetry.</span></li>
+      <li><span data-i18n="keys">Only configure trusted destinations. Each attempted server receives the original body and Authorization or x-api-key. No telemetry.</span></li>
       <li><span data-i18n="logs">JSON logs on stderr (request, response_usage) omit query strings, bodies, prompts, model text, credentials and raw task IDs.</span></li>
       <li><span data-i18n="usage">Budgets count requests and body bytes. Output bytes and reported tokens are statistics only. Usage estimates do not represent a bill or guaranteed savings.</span></li>
       <li><span data-i18n="encoding">Uncompressed data only for usage parsing (first 1 MiB of JSON). SSE events must not exceed 1 MiB. Compressed SSE returns unsupported_sse_encoding.</span></li>
-      <li><span data-i18n="retry">Only connection failures are retried, up to the smaller of --max-attempts and 1 + --retries. Exhaustion returns 502. Upstream HTTP errors pass through unchanged.</span></li>
+      <li><span data-i18n="retry">Backups are tried in order only on connection failure, timeout, HTTP 429/502/503/504 or explicit quota exhaustion (402/422). Never after streaming starts or on an empty HTTP 200. A timeout can still mean the first server processed the request.</span></li>
     </ul>
   </section>
   <section id="verified">
     <h2><span data-i18n="verified">Benchmarks</span></h2>
     <div class="card">
+      <p><span data-i18n="live">Two live Responses API calls returned OK. Direct and failover times below include provider latency. These are individual observations.</span></p>
+      <p>2026-12-22 · codex/gpt-6.2-sol · HTTP 200 × 2 · 1.71 s / 8.91 s · input 5507 + output 5 · HTTP 400 ≤ 3 ms · x-should-retry: false</p>
       <h3>JSON +51 µs p50 · SSE +82 µs p50</h3>
       <p>15.3k / 7.4k req/s · 3.6–5.8 MiB RSS</p>
       <p><span data-i18n="benchmark">Apple M5, local mock with immediate replies. Model time excluded. The diagram illustrates the request path.</span></p>

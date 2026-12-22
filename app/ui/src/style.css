@@ -66,3 +66,11 @@ tr.blocked td { color: var(--err); background: var(--err-bg); }
 .snippet header button { margin-left: auto; }
 .snippet pre { margin: .4rem 0 0; padding: .75rem; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
 .empty { text-align: center; color: var(--muted); }
+.controls-panel, .route-fields { display: grid; gap: .85rem; }
+.controls-panel button { justify-self: start; }
+.links, .route-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
+.links > div, .server { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; font-size: .88rem; }
+.links button, .server span { margin-left: auto; }
+.route-fields, .route-fields > span { grid-column: 1 / -1; }
+.server { overflow-wrap: anywhere; padding-block: .25rem; }
+summary { cursor: pointer; margin-block: .75rem; }

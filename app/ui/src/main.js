@@ -24,6 +24,9 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
     setup: null,
     gateway: { running: false, address: null, error: null },
     status: null,
+    clients: {},
+    diagnostics: null,
+    manual: false,
     notice: null,
     busy: false,
     timer: null,
@@ -32,6 +35,8 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
 
   function errorText(value) {
     const message = String(value);
+    if (message.includes("configuration or backup changed")) return t("drift");
+    if (message.includes("custom Codex provider")) return t("customProvider");
     if (message.startsWith("Kestrel Desktop only listens")) return t("loopbackOnly");
     if (message.startsWith("kestrel did not report")) return t("startTimeout");
     if (message.startsWith("kestrel exited with ")) return t("exited", { status: message.slice("kestrel exited with ".length) });
@@ -86,12 +91,36 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
       </section>`;
   }
 
+  function controls() {
+    return `<section class="card controls-panel">
+      <div class="links">${[["claude","Claude Code"],["codex","Codex"],["opencode","OpenCode"]].map(([id,name]) => {
+        const on = app.clients[id];
+        return `<div><strong>${name}</strong><span class="${on ? "ok" : "muted"}">${t(on ? "connected" : "disconnected")}</span>
+          <button data-wire="${on ? "disconnect" : "connect"}" data-client="${id}" ${app.busy ? "disabled" : ""}>${t(on ? "disconnect" : "connect")}</button></div>`;
+      }).join("")}</div>
+      <button data-wire="doctor" ${app.busy ? "disabled" : ""}>${t("doctor")}</button>
+      ${diagnosis()}
+    </section>`;
+  }
+
+  function diagnosis() {
+    const d = app.diagnostics;
+    return d ? `<p>${escape(d.listen ?? app.setup.listen)} · ${t(d.port_available ? "free" : "busy")}</p>${servers(d.upstreams)}` : "";
+  }
+
+  function servers(list = []) {
+    return list.map(u => `<div class="server"><code>${escape(u.url)}</code>
+      <span class="${u.reachable === false ? "bad" : "muted"}">${u.reachable ? t("connectTime", { ms: u.connect_ms }) : t(u.reachable === false ? "unreachable" : "unknown")}</span></div>`).join("");
+  }
+
   function connect() {
     const s = app.setup;
     return `
       <section class="card" data-testid="connect">
         <h2>${t("connectTitle")}</h2>
         <p class="muted">${t("connectIntro")}</p>
+        ${controls()}
+        <details ${app.manual ? "open" : ""}><summary>${t("manual")}</summary>
         <div class="snippets">
           ${snippets({ listen: s.listen, model: s.model, configDir: s.configDir }).map((snip) => `
             <article class="snippet">
@@ -99,7 +128,7 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
                 <button data-copy="${snip.id}">${t("copy")}</button></header>
               <pre><code data-code="${snip.id}">${escape(snip.code)}</code></pre>
             </article>`).join("")}
-        </div>
+        </div></details>
       </section>`;
   }
 
@@ -137,7 +166,12 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
         <td class="mono">${clock(r.time_unix_ms)}</td><td class="mono">${escape(r.method)}</td><td class="mono path">${escape(r.path)}</td>
         <td class="mono">${r.status}</td><td class="mono">${ms(r.duration_ms)}</td>
         <td>${r.blocked ? `<span class="reason">${escape(t("blocked", { reason: r.reason }))}</span>` : t("forwarded")}</td></tr>`).join("");
-    return `${tiles}
+    return `${tiles}${controls()}
+      <section class="card" data-testid="routes"><h2>${t("failovers")} · ${st.failover_count ?? 0}</h2>
+        ${st.current_upstream ? `<p>${t("current")} · ${escape(st.current_upstream)}</p>` : ""}
+        ${servers(st.upstreams)}
+        ${(st.failovers ?? []).slice(-3).reverse().map(e => `<p class="muted">${clock(e.time_unix_ms)} · ${escape(e.from)} → ${escape(e.to)} · ${escape(e.reason)}</p>`).join("")}
+      </section>
       <section class="card"><h2>${t("tasks")}</h2><div class="tasks">${tasks}</div></section>
       <section class="card"><h2>${t("recent")}</h2>
         ${rows ? `<div class="scroll"><table><thead><tr><th>${t("colTime")}</th><th>${t("colMethod")}</th><th>${t("colPath")}</th><th>${t("colStatus")}</th><th>${t("colDuration")}</th><th>${t("colResult")}</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">${t("noRequests")}</p>`}
@@ -150,9 +184,16 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
       <section class="card" data-testid="settings">
         <h2>${t("settingsTitle")}</h2><p class="muted">${t("settingsIntro")}</p>
         <form data-form="settings" class="grid-form">
+          <div class="route-fields">
+            <label>${t("upstreamUrl")}<input required type="url" name="upstream" value="${escape(app.setup.upstream)}"></label>
+            ${["anthropic", "openai"].map(id => `<label>${id === "openai" ? "OpenAI" : "Anthropic"} · ${t("optional")}<input type="url" name="${id}-upstream" value="${escape(app.setup.routes?.[id+"-upstream"])}"></label>`).join("")}
+            <label>${t("fallback")}<input name="fallback" value="${escape(app.setup.routes?.fallback)}"></label>
+            <span class="muted">${t("trust")}</span>
+          </div>
           ${SETTINGS.map(([name, label, def]) => `<label>${t(label)}<input name="${name}" type="number" min="0" step="1" value="${escape(values[name] ?? def)}"></label>`).join("")}
           <button class="primary" type="submit">${t("saveSettings")}</button>
         </form>
+        <button data-wire="doctor">${t("doctor")}</button>${diagnosis()}
       </section>`;
   }
 
@@ -166,6 +207,9 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
 
   async function refresh() {
     try {
+      if (app.setup?.configured && app.tab !== "settings") {
+        app.clients = (await bridge.invoke("wiring", {action:"clients",client:"all"})).clients;
+      }
       app.gateway = await bridge.invoke("gateway_state");
       app.status = app.gateway.running ? await bridge.invoke("gateway_status") : null;
       if (app.gateway.error) app.notice = { kind: "error", text: app.gateway.error };
@@ -178,8 +222,30 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
   root.addEventListener("click", async (event) => {
     const target = event.target.closest("button");
     if (!target) return;
-    if (target.dataset.tab) {
+    if (target.dataset.wire) {
+      const action = target.dataset.wire;
+      const form = root.querySelector('[data-form="settings"]');
+      if (form && !form.reportValidity()) return;
+      const draft = form ? Object.fromEntries(new FormData(form)) : null;
+      app.busy = true;
+      app.notice = null;
+      target.disabled = true;
+      try {
+        const result = await bridge.invoke("wiring", {action, client:target.dataset.client ?? "all", routes:draft});
+        Object.assign(app.clients, result.clients);
+        if (action === "doctor") app.diagnostics = result;
+      } catch (err) {
+        app.notice = {kind:"error", text:err.message ?? err};
+      }
+      app.busy = false;
+      render();
+      if (draft) {
+        for (const input of root.querySelectorAll("input[name]")) input.value = draft[input.name];
+      }
+    } else if (target.dataset.tab) {
       app.tab = target.dataset.tab;
+      app.manual = false;
+      app.diagnostics = null;
       app.notice = null;
       render();
     } else if (target.dataset.action === "toggle") {
@@ -200,6 +266,9 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
     }
   });
 
+  root.addEventListener("toggle", event => {
+    if (event.target.matches("details") && event.target.isConnected) app.manual = event.target.open;
+  }, true);
   root.addEventListener("change", (event) => {
     if (event.target.dataset.action === "locale") {
       app.locale = event.target.value;
@@ -220,8 +289,10 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
         app.tab = "setup";
         app.notice = { kind: "ok", text: t("saved", { path: result.path }) };
       } else {
-        const settings = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Number(v)]));
-        await bridge.invoke("save_settings", { settings });
+        const settings = Object.fromEntries(SETTINGS.map(([k]) => [k, Number(data[k])]));
+        const routes = Object.fromEntries(Object.entries(data).filter(([k]) => !(k in settings)));
+        await bridge.invoke("save_settings", { settings, routes });
+        app.diagnostics = null;
         app.setup = await bridge.invoke("load_setup");
         app.notice = { kind: "ok", text: t("restartToApply") };
       }
@@ -238,7 +309,9 @@ export function createApp(root, { bridge = createBridge(), storage = globalThis.
       app.notice = { kind: "error", text: err.message ?? err };
     }
     await refresh();
-    if (pollMs) app.timer = setInterval(refresh, pollMs);
+    if (pollMs) app.timer = setInterval(() => {
+      if (app.setup?.configured && app.tab !== "settings" && !app.busy && !app.manual) refresh();
+    }, pollMs);
   };
   app.stop = () => clearInterval(app.timer);
   app.render = render;

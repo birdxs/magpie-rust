@@ -121,7 +121,7 @@ impl Health {
                         "event": "upstream_unreachable",
                         "upstream": upstream.as_str(),
                         "message": format!(
-                            "cannot reach {} ({}). Requests will fail with 502 upstream_connect_failed until it is running; check --upstream.",
+                            "cannot reach {} ({}). Check --upstream or the configured route.",
                             probe["target"].as_str().unwrap_or_default(),
                             probe["error"].as_str().unwrap_or_default(),
                         ),
@@ -143,7 +143,7 @@ impl Health {
     }
 }
 
-async fn probe(upstream: &Url) -> Value {
+pub async fn probe(upstream: &Url) -> Value {
     let host = upstream
         .host_str()
         .unwrap_or_default()
@@ -207,7 +207,22 @@ pub async fn handler(
     }
     let config = &state.config;
     let (requests, latency) = state.requests.json();
+    let upstreams: Vec<_> = state
+        .health
+        .iter()
+        .zip(config.targets(None))
+        .map(|(h, url)| {
+            let mut value = h.json();
+            value["url"] = json!(url.as_str());
+            value
+        })
+        .collect();
+    let history = state.history.lock().unwrap();
     let body = json!({
+        "upstreams":upstreams,
+        "current_upstream":history.current,
+        "failover_count":history.count,
+        "failovers":history.events,
         "version": env!("CARGO_PKG_VERSION"),
         "uptime_s": state.started.elapsed().as_secs(),
         "config": {
@@ -221,7 +236,7 @@ pub async fn handler(
             "max_attempts": config.max_attempts,
             "retries": config.retries,
         },
-        "upstream": state.health.json(),
+        "upstream": state.health[0].json(),
         "latency": latency,
         "tasks": state.tasks.snapshot(config.max_task_requests.into(), config.max_task_input_bytes),
         "recent_requests": requests,

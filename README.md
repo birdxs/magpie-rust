@@ -6,7 +6,7 @@
 
 ### A local gateway that hovers over every AI request before it reaches the model.
 
-**Single Rust binary for Claude Code, Codex, and OpenCode: per-task budgets, duplicate-request blocking, and SSE stream checks in front of one OpenAI- or Anthropic-compatible upstream.**
+**Keep your client’s models and reasoning settings. Connect Claude Code, Codex or OpenCode, enforce task budgets and choose exactly when Kestrel may switch upstreams.**
 
 [![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?sort=semver&color=C4521F)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![License](https://img.shields.io/github/license/wunianze666-netizen/kestrel?color=7E93A8)](LICENSE) [![Rust](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fwunianze666-netizen%2Fkestrel%2Fmain%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&prefix=%E2%89%A5%20&label=rust&logo=rust&color=1C2733)](Cargo.toml)
 
@@ -25,6 +25,36 @@
 </picture>
 </div>
 
+## Why a smaller scope than Magpie?
+
+Kestrel forwards model names and /v1/models unchanged. It maintains no catalog that could drift, plugin marketplace, MCP Hub or automatic classifier. One API is enough by default. Override routes by protocol only when needed.
+
+Desktop and the CLI use the same endpoint overrides. Close clients first. Connect backs up each file to .kestrel.bak and writes a .kestrel.json marker. Disconnect restores original bytes or removes a newly created file. If a file changed, reconcile edits manually. Doctor checks the port, TCP latency and client wiring. Use --home DIR for an isolated setup.
+
+```sh
+kestrel init --upstream http://127.0.0.1:8080
+kestrel connect all
+kestrel doctor
+kestrel serve --anthropic-upstream http://127.0.0.1:8081 --openai-upstream http://127.0.0.1:8082 --fallback http://127.0.0.1:8083,http://127.0.0.1:8084
+```
+
+`kestrel connect <claude|codex|opencode|all>` · `kestrel disconnect <claude|codex|opencode|all>` · `kestrel doctor --home DIR`
+
+| CLI | Environment variable | API |
+| --- | --- | --- |
+| `--anthropic-upstream` | `KESTREL_ANTHROPIC_UPSTREAM` | /v1/messages |
+| `--openai-upstream` | `KESTREL_OPENAI_UPSTREAM` | /v1/responses · /v1/chat/completions · /v1/models |
+| `--fallback` | `KESTREL_FALLBACK_UPSTREAMS` | URL,URL |
+
+Backups are tried in order only on connection failure, timeout, HTTP 429/502/503/504 or explicit quota exhaustion (402/422). Never after streaming starts or on an empty HTTP 200. A timeout can still mean the first server processed the request. **Only configure trusted destinations. Each attempted server receives the original body and Authorization or x-api-key. No telemetry.**
+
+`GET /kestrel/status` → `upstreams`, `current_upstream`, `failover_count`, `failovers` · [CLI / Desktop](docs/architecture.md)
+
+Two live Responses API calls returned OK. Direct and failover times below include provider latency. These are individual observations.
+
+2026-12-22 · codex/gpt-6.2-sol · HTTP 200 × 2 · 1.71 s / 8.91 s · input 5507 + output 5 · HTTP 400 ≤ 3 ms · x-should-retry: false
+
+
 - **Local only by default.** It binds to `127.0.0.1:8787`, runs as a single binary, and needs no GUI. It never starts a model.
 - **Budget guardrails.** It sets per-request and per-task caps on request-body bytes and request count, and over-budget requests get a `400` whose `error.message` says which flag to change, plus `reason`, `estimate`, and `limit`.
 - **Duplicate blocking.** Identical requests that repeat inside a time window are rejected before they reach the upstream.
@@ -32,7 +62,7 @@
 
 > Kestrel measures **request-body bytes**, plus model tokens when the upstream reports them. These are usage estimates for guardrails. They are not a bill or a cost figure.
 
-Kestrel is not a full replacement for Magpie. It covers local forwarding, budgets, duplicate blocking, and SSE checks, and nothing more. By default it listens on `127.0.0.1` only and never logs full prompts or request bodies.
+By default Kestrel listens on loopback only and never logs full prompts or request bodies.
 
 <div align="center">
 <img src="assets/demo.svg" alt="Terminal session: kestrel init writes the config, kestrel serve starts on 127.0.0.1:8787, a request returns HTTP 200, an over-budget request gets HTTP 400 telling you to raise --max-request-bytes, and /healthz returns ok." width="900" />
@@ -52,7 +82,7 @@ curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/sc
 kestrel --version
 ```
 
-If the installer says `~/.local/bin` is not on your `PATH`, run the `export PATH=...` line it prints. To pin a version, pass the tag: `... | sh -s v0.2.0`. Windows: download the `.zip` from the release and follow [deployment](docs/deployment.md#install-a-github-release). From source: `cargo install --locked --git https://github.com/wunianze666-netizen/kestrel`.
+If the installer says `~/.local/bin` is not on your `PATH`, run the `export PATH=...` line it prints. To pin a version, pass the tag: `... | sh -s v0.3.0`. Windows: download the `.zip` from the release and follow [deployment](docs/deployment.md#install-a-github-release). From source: `cargo install --locked --git https://github.com/wunianze666-netizen/kestrel`.
 
 ### 2. Configure and start
 
@@ -63,11 +93,11 @@ kestrel serve
 
 `kestrel init` writes `~/.config/kestrel/kestrel.env` plus a Codex profile and an OpenCode config next to it, and prints the next steps. Use the upstream's base URL **without** `/v1`: clients already send `/v1/...` paths. `kestrel serve` listens on `http://127.0.0.1:8787` and logs one JSON line per request to stderr. Check it with `curl http://127.0.0.1:8787/healthz`.
 
-Kestrel forwards to exactly one upstream. Claude Code speaks the Anthropic API, while Codex and OpenCode speak the OpenAI API, so to use both kinds against their vendors, run two instances: `kestrel serve --listen 127.0.0.1:8788 --upstream https://api.openai.com`. An upstream that serves both APIs (a local gateway, for example) needs only one.
+Use the default upstream for all clients, or choose protocol-specific endpoints as shown above. Separate instances are optional.
 
 ### 3. Point your agent at Kestrel
 
-Keys stay with the client. Kestrel passes `x-api-key` (Anthropic) and `Authorization: Bearer` (OpenAI) through unchanged and never reads key files.
+Only configure trusted destinations. Each attempted server receives the original body and Authorization or x-api-key. No telemetry.
 
 **Claude Code** (Anthropic Messages API, `x-api-key`):
 
@@ -159,7 +189,7 @@ Kestrel Desktop (`app/`, Tauri 2) wraps the same `kestrel` binary. It starts and
   <img src="docs/screenshots/app-dashboard-light.png" alt="Kestrel Desktop dashboard: upstream reachable, latency p50 and p99, three task budget bars with one full, and a request list with two blocked requests highlighted in red with their reasons." width="900" />
 </picture>
 
-[Kestrel Desktop v0.2.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.2.0) is available for macOS arm64 (`.dmg`), Windows x64 (`.msi` and setup `.exe`) and Linux x64 (`.AppImage` and `.deb`). The installers are unsigned. macOS Gatekeeper and Windows SmartScreen may show warnings. To build locally:
+[Kestrel Desktop v0.3.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.3.0) is available for macOS arm64 (`.dmg`), Windows x64 (`.msi` and setup `.exe`) and Linux x64 (`.AppImage` and `.deb`). The installers are unsigned. macOS Gatekeeper and Windows SmartScreen may show warnings. To build locally:
 
 ```sh
 cargo build --release --locked
@@ -229,7 +259,7 @@ The full behavior reference, privacy boundary, and limitations are in [README.zh
 
 - Forwarded responses carry `x-kestrel-estimate-bytes` and `x-kestrel-limit-bytes`, and task requests also carry `x-kestrel-task-requests` and `x-kestrel-task-input-bytes`.
 - Rejections use `400` with `x-should-retry: false` (Claude Code, Codex, and OpenCode treat `429` as an upstream rate limit and retry or hide the reason) and these reasons: `request_bytes_exceeded`, `task_requests_exceeded`, `task_input_bytes_exceeded`, `duplicate_request`, and `duplicate_tracker_capacity`.
-- Only connection failures are retried, bounded by both `--max-attempts` and `1 + --retries`. Once they are exhausted, Kestrel returns `502`. Upstream HTTP errors pass through unchanged, and a stream is never retried after it starts.
+- Connection retries per target are capped by the smaller of `--max-attempts` and `1 + --retries`. The last HTTP error passes through. A final connection failure returns 502.
 - The stderr JSON logs (`request`, `response_usage`) omit query strings, bodies, `Authorization`, `x-api-key`, raw task IDs, and model text.
 - All state lives in process memory, with at most 4096 tasks and 4096 active duplicate digests, and it resets on restart.
 

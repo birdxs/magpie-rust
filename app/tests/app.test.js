@@ -158,3 +158,24 @@ describe("app", () => {
     expect(root.textContent).toContain("Restart the gateway to apply");
   });
 });
+
+it("shows route history, changes client wiring and runs diagnostics", async () => {
+  const { root } = await mount(runningMock);
+  expect(root.querySelector('[data-testid="routes"]').textContent).toContain("http_503");
+  expect(root.textContent).toContain("https://backup.example.com/");
+  root.querySelector('[data-client="codex"]').click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(root.querySelector('[data-client="codex"]').dataset.wire).toBe("connect");
+  root.querySelector('[data-wire="doctor"]').click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(root.textContent).toContain("Port in use");
+});
+
+it("keeps unsaved settings while checking the proposed route", async () => {
+  const {root} = await mount(runningMock);
+  root.querySelector('[data-tab="settings"]').click();
+  root.querySelector('[name="fallback"]').value = "http://127.0.0.1:9000";
+  root.querySelector('[data-wire="doctor"]').click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(root.querySelector('[name="fallback"]').value).toBe("http://127.0.0.1:9000");
+});

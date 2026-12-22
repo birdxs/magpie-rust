@@ -14,9 +14,19 @@ use reqwest::Url;
 /// `KEY`, `VALUE` pairs read from the config file.
 pub type Settings = Vec<(String, String)>;
 
+pub const ROUTE_KEYS: &[&str] = &[
+    "KESTREL_UPSTREAM",
+    "KESTREL_ANTHROPIC_UPSTREAM",
+    "KESTREL_OPENAI_UPSTREAM",
+    "KESTREL_FALLBACK_UPSTREAMS",
+];
+
 pub const KEYS: &[&str] = &[
     "KESTREL_LISTEN",
     "KESTREL_UPSTREAM",
+    "KESTREL_ANTHROPIC_UPSTREAM",
+    "KESTREL_OPENAI_UPSTREAM",
+    "KESTREL_FALLBACK_UPSTREAMS",
     "KESTREL_MAX_REQUEST_BYTES",
     "KESTREL_MAX_TASK_REQUESTS",
     "KESTREL_MAX_TASK_INPUT_BYTES",
@@ -26,19 +36,7 @@ pub const KEYS: &[&str] = &[
     "KESTREL_RETRIES",
 ];
 
-/// `$KESTREL_CONFIG`, else `$XDG_CONFIG_HOME/kestrel/kestrel.env`, else
-/// `~/.config/kestrel/kestrel.env` (`%APPDATA%\kestrel\kestrel.env` on Windows).
-pub fn config_path() -> Option<PathBuf> {
-    let var = |name| std::env::var_os(name).filter(|value| !value.is_empty());
-    if let Some(path) = var("KESTREL_CONFIG") {
-        return Some(path.into());
-    }
-    let base = var("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| var("APPDATA").filter(|_| cfg!(windows)).map(PathBuf::from))
-        .or_else(|| var("HOME").map(|home| Path::new(&home).join(".config")))?;
-    Some(base.join("kestrel").join("kestrel.env"))
-}
+pub use crate::paths::config_path;
 
 /// Parses `KEY=VALUE` lines. Blank lines and `#` comments are skipped, and a
 /// value may be wrapped in single or double quotes.
@@ -96,6 +94,8 @@ pub struct Init {
     /// without the /v1 suffix (for example http://127.0.0.1:8080).
     #[arg(long, value_parser = crate::upstream_url)]
     upstream: Url,
+    #[command(flatten)]
+    routes: crate::routes::Routes,
     /// Address Kestrel will listen on. Clients are configured to use it.
     #[arg(long, default_value = "127.0.0.1:8787")]
     listen: SocketAddr,
@@ -129,7 +129,7 @@ pub fn init(args: Init) -> Result<(), String> {
 # command-line flags override these. See `kestrel serve --help`.
 KESTREL_UPSTREAM={upstream}
 KESTREL_LISTEN={listen}
-# KESTREL_MAX_REQUEST_BYTES=1048576
+{routes}# KESTREL_MAX_REQUEST_BYTES=1048576
 # KESTREL_MAX_TASK_REQUESTS=32
 # KESTREL_MAX_TASK_INPUT_BYTES=8388608
 # KESTREL_DUPLICATE_WINDOW_MS=2000
@@ -137,6 +137,7 @@ KESTREL_LISTEN={listen}
 # KESTREL_MAX_ATTEMPTS=1
 # KESTREL_RETRIES=0
 ",
+                routes = args.routes.settings(),
                 listen = args.listen
             ),
         ),
@@ -213,6 +214,27 @@ Next:
         path = path.display()
     );
     Ok(())
+}
+
+pub fn configure(upstream: Url, routes: crate::routes::Routes) -> Result<(), String> {
+    let path = config_path().ok_or("missing config path")?;
+    let text = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let mut lines = String::new();
+    for line in text.lines() {
+        let parsed = parse(line)?;
+        if !parsed
+            .iter()
+            .any(|(key, _)| ROUTE_KEYS.contains(&key.as_str()))
+        {
+            lines.push_str(line);
+            lines.push('\n');
+        }
+    }
+    lines.push_str(&format!(
+        "KESTREL_UPSTREAM={upstream}\n{}",
+        routes.settings()
+    ));
+    crate::clients::write(&path, lines.as_bytes(), false).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

@@ -3,7 +3,14 @@
 const now = Date.UTC(2026, 11, 22, 9, 30, 0);
 
 export const mockStatus = {
-  version: "0.2.0",
+  version: "0.3.0",
+  upstreams: [
+    { url: "https://api.anthropic.com/", reachable:true, connect_ms:24 },
+    { url: "https://backup.example.com/", reachable:true, connect_ms:32 },
+  ],
+  current_upstream:"https://backup.example.com/",
+  failover_count:1,
+  failovers:[{ time_unix_ms:now-12000, from:"https://api.anthropic.com", to:"https://backup.example.com", reason:"http_503" }],
   uptime_s: 1384,
   config: {
     listen: "127.0.0.1:8787",
@@ -41,5 +48,5 @@ export const mockSetup = {
   settings: { max_request_bytes: 1048576, max_task_requests: 32, max_task_input_bytes: 8388608, duplicate_window_ms: 2000, max_identical_requests: 3, max_attempts: 1, retries: 0 },
 };
 
-export const runningMock = { setup: mockSetup, running: true, status: mockStatus };
+export const runningMock = { clients: {claude:true, codex:true}, setup: mockSetup, running: true, status: mockStatus };
 export const firstRunMock = { setup: { ...mockSetup, configured: false, upstream: "" }, running: false, status: null };

@@ -25,7 +25,7 @@ the latest stable release and state whether older releases are also affected.
   API requires both a loopback peer and a loopback Host header. It exposes
   operational metadata including paths and upstream settings.
 - Clients supply `Authorization` and `x-api-key`. Kestrel forwards them
-  unchanged to the configured upstream and does not save those headers in
+  unchanged to each attempted upstream and does not save those headers in
   configuration files or logs. Check the destination before connecting.
   Use HTTPS for remote upstreams. Keep keys out of URLs and shell history.
 - Request bodies and prompts reach the upstream. Logs omit bodies, query
@@ -34,10 +34,23 @@ the latest stable release and state whether older releases are also affected.
 - Budgets are process-local limits on request counts and input bytes.
   Restarting resets them. They do not enforce a monetary spending limit.
 
+## Client backups and failover
+
+The fallback list applies to both protocols. Every selected target can
+receive prompts and credentials. Never add a server unless it is authorized
+for both. A timeout can lead to duplicate processing and charges even if
+the client sees just one reply. Use the default empty list for requests
+that cannot safely be repeated.
+
+`connect` backs up the full client configuration before replacing a file.
+A pre-existing inline secret will also be present in its local
+`.kestrel.bak`. Protect these files like the originals and never attach
+them to a bug report. Keep credentials in the client's own secret store.
+
 ## Download verification
 
 Use the [official releases](https://github.com/wunianze666-netizen/kestrel/releases).
-Compare the file’s SHA-256 with `SHA256SUMS.txt` for v0.2.0 and later.
+Compare the file’s SHA-256 with `SHA256SUMS.txt` for v0.3.0 and later.
 The CLI installer checks the archive’s individual checksum. Hashes come
 from the same release and cannot independently authenticate its publisher.
 

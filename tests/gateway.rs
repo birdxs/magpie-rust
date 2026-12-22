@@ -784,7 +784,12 @@ fn run_cli(home: &std::path::Path, args: &[&str]) -> std::process::Output {
             command.env_remove(key);
         }
     }
-    command.env("HOME", home).args(args).output().unwrap()
+    command
+        .env("APPDATA", home.join("roaming"))
+        .env("HOME", home)
+        .args(args)
+        .output()
+        .unwrap()
 }
 
 fn temp_home(name: &str) -> std::path::PathBuf {
@@ -1044,4 +1049,121 @@ async fn status_refuses_non_local_host_and_reports_unreachable_upstream() {
     }
     assert_eq!(upstream["reachable"], false);
     assert!(upstream["error"].as_str().is_some());
+}
+
+#[tokio::test]
+async fn routes_only_retry_real_pre_stream_failures() {
+    let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", server.local_addr().unwrap());
+    let app = Router::new().fallback(|r: Request| async move {
+        let path = r.uri().path();
+        if path.ends_with("/disconnect") {
+            return mock(r).await;
+        }
+        match path {
+            "/prefix/empty" => StatusCode::OK.into_response(),
+            "/prefix/invalid" => {
+                (StatusCode::UNPROCESSABLE_ENTITY, "invalid budget field").into_response()
+            }
+            "/prefix/quota" => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(json!({"error":{"message":"budget exhausted"}})),
+            )
+                .into_response(),
+            "/prefix/429" | "/prefix/502" | "/prefix/503" | "/prefix/504" => {
+                StatusCode::from_u16(path[8..].parse().unwrap())
+                    .unwrap()
+                    .into_response()
+            }
+            _ if path.starts_with("/backup/") => StatusCode::BAD_GATEWAY.into_response(),
+            _ => path.to_owned().into_response(),
+        }
+    });
+    let task = tokio::spawn(async move { axum::serve(server, app).await.unwrap() });
+    let gateway = Gateway::start_with(
+        &format!("{base}/prefix"),
+        &[
+            "--openai-upstream",
+            &format!("{base}/oa"),
+            "--anthropic-upstream",
+            &format!("{base}/ant"),
+            "--fallback",
+            &format!("{base}/backup,{base}/last"),
+        ],
+    )
+    .await;
+    let http = client();
+    for (path, expected) in [
+        ("/v1/messages", "/ant/v1/messages"),
+        ("/v1/chat/completions", "/oa/v1/chat/completions"),
+        ("/v1/models", "/oa/v1/models"),
+        ("/v1/responses", "/oa/v1/responses"),
+        ("/empty", ""),
+        ("/invalid", "invalid budget field"),
+        ("/quota", "/last/quota"),
+        ("/429", "/last/429"),
+        ("/502", "/last/502"),
+        ("/503", "/last/503"),
+        ("/504", "/last/504"),
+    ] {
+        let response = http.get(gateway.url(path)).send().await.unwrap();
+        assert_eq!(
+            response.status().as_u16(),
+            if path == "/invalid" { 422 } else { 200 }
+        );
+        assert_eq!(response.text().await.unwrap(), expected);
+    }
+    assert!(
+        http.get(gateway.url("/disconnect"))
+            .send()
+            .await
+            .unwrap()
+            .bytes()
+            .await
+            .is_err()
+    );
+    let state: Value = http
+        .get(gateway.url("/kestrel/status"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(state["failover_count"], 10);
+    assert_eq!(state["failovers"][0]["reason"], "quota_exhausted");
+    assert_eq!(state["upstreams"].as_array().unwrap().len(), 5);
+    task.abort();
+}
+
+#[test]
+fn reversible_client_overrides_protect_unrelated_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    let run = |cmd: &str| run_cli(home, &[cmd, "all", "--home", home.to_str().unwrap()]);
+    let p = home.join(".config/opencode/opencode.json");
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    let raw =
+        r#"{"provider":{"openai":{"models":{"keep":{"name":"existing"}}}},"model":"openai/keep"}"#;
+    std::fs::write(&p, raw).unwrap();
+    for _ in 0..2 {
+        assert!(run("connect").status.success());
+    }
+    let installed = std::fs::read_to_string(&p).unwrap();
+    let doc: Value = serde_json::from_str(&installed).unwrap();
+    assert_eq!(
+        doc["provider"]["openai"]["models"]["keep"]["name"],
+        "existing"
+    );
+    assert_eq!(doc["model"], "openai/keep");
+    std::fs::write(&p, "{}").unwrap();
+    assert!(!run("disconnect").status.success());
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), "{}");
+    assert!(home.join(".claude/settings.json").is_file());
+    std::fs::write(&p, installed).unwrap();
+    for _ in 0..2 {
+        assert!(run("disconnect").status.success());
+    }
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), raw);
+    assert!(!home.join(".codex/config.toml").exists());
 }
