@@ -4,17 +4,17 @@
 
 # Kestrel
 
-[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Messages → Chat 轉換、系統匣控制和支援選用控制的區域網路手機端。離線僅保留介面。
+[**v0.5.0**](docs/releases/v0.5.0.md) · Messages → Chat 轉換、系統匣控制和支援選用控制的區域網路手機端。離線僅保留介面。
 
 ### 懸停 · 分流 · 護航。
 
 **輕量替代 Magpie。模型目錄零漂移，一鍵接入，完整還原。**
 
-**+51 µs** JSON p50 · **&lt;6 MiB RAM** (閒置) · **3.84 MiB** macOS arm64
+**+61 µs** JSON p50 · **&lt;6 MiB RAM** (閒置) · **3.90 MiB** macOS arm64
 
-[![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![CI](https://img.shields.io/github/actions/workflow/status/wunianze666-netizen/kestrel/ci.yml?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Binary](https://img.shields.io/badge/CLI-3.84_MiB-ca7439?style=for-the-badge)](docs/releases/v0.4.1.md) [![RAM](https://img.shields.io/badge/idle_RAM-3.80_MiB-287967?style=for-the-badge)](docs/releases/v0.4.1.md) [![Latency](https://img.shields.io/badge/p50-%2B51_µs-315c85?style=for-the-badge)](docs/releases/v0.4.1.md) [![License](https://img.shields.io/badge/license-MIT-596376?style=for-the-badge)](LICENSE)
+[![Release](https://img.shields.io/badge/Release-v0.5.0-blue?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.0) [![CI](https://img.shields.io/github/actions/workflow/status/wunianze666-netizen/kestrel/ci.yml?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Binary](https://img.shields.io/badge/CLI-3.90_MiB-ca7439?style=for-the-badge)](docs/releases/v0.5.0.md) [![RAM](https://img.shields.io/badge/idle_RAM-3.8_MiB-287967?style=for-the-badge)](docs/releases/v0.5.0.md) [![Latency](https://img.shields.io/badge/p50-%2B61_µs-315c85?style=for-the-badge)](docs/releases/v0.5.0.md) [![License](https://img.shields.io/badge/license-MIT-596376?style=for-the-badge)](LICENSE)
 
-<h4><a href="https://wunianze666-netizen.github.io/kestrel/?lang=zh-TW">🌐 官網</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.1/kestrel-desktop-macos-arm64.dmg">🍎 下載 Mac (.dmg)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.1/kestrel-desktop-windows-x64.msi">🪟 下載 Windows (.msi)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.1/kestrel-desktop-linux-x64.AppImage">🐧 下載 Linux</a> · <a href="https://github.com/wunianze666-netizen/kestrel/discussions">💬 討論</a></h4>
+<h4><a href="https://wunianze666-netizen.github.io/kestrel/?lang=zh-TW">🌐 官網</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.0/kestrel-desktop-macos-arm64.dmg">🍎 下載 Mac (.dmg)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.0/kestrel-desktop-windows-x64.msi">🪟 下載 Windows (.msi)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.0/kestrel-desktop-linux-x64.AppImage">🐧 下載 Linux</a> · <a href="https://github.com/wunianze666-netizen/kestrel/discussions">💬 討論</a></h4>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
@@ -38,7 +38,7 @@
 | 額外維護的模型目錄容易過期 | 原樣轉送模型 ID |
 | 手動修改可能遺失原設定 | 自動備份，逐位元組還原 |
 | 重試掩蓋故障，也消耗預算 | 明確的容錯移轉紀錄與本機預算 |
-| CLI + UI | 3.84 MiB CLI · Tauri 2 |
+| CLI + UI | 3.90 MiB CLI · Tauri 2 |
 
 ## 🤖 一句話讓 AI 助手安裝
 
@@ -61,7 +61,7 @@ kestrel disconnect codex
 kestrel down
 ```
 
-[macOS arm64 · v0.4.1](docs/releases/v0.4.1.md) · 冷啟動 **2.08 ms** p50 · RSS **3.80 MiB** (閒置) → **8.73 MiB** (壓測後)
+[macOS arm64 · v0.5.0](docs/releases/v0.5.0.md) · JSON **+61 µs** p50 · SSE **+91 µs** p50 · RSS **3.8 → 5.6 MiB**
 
 [官網](https://wunianze666-netizen.github.io/kestrel/?lang=zh-TW) · [快速開始](#start) · [桌面 App](#桌面-app) · [故障排查](#help) · [閘道額外負擔](#performance) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases)
 
@@ -120,7 +120,7 @@ Linux x86_64 和 macOS arm64 可以安裝 [GitHub Release](https://github.com/wu
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh             # 最新版本
-curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh -s v0.4.1  # 指定版本
+curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh -s v0.5.0  # 指定版本
 ```
 
 如果提示 `~/.local/bin` 不在 `PATH` 中，按提示執行那行 `export PATH=...`。
@@ -143,7 +143,7 @@ Kestrel 桌面版（`app/`，Tauri 2）包裝同一個 `kestrel` 執行檔：一
   <img src="docs/screenshots/app-dashboard-zh-light.png" alt="Kestrel 桌面版儀表板：上游可連線、p50 和 p99 延遲、三個任務預算進度條（其中一個已用滿），以及請求列表，兩條被攔下的請求標紅並顯示原因。" width="900" />
 </picture>
 
-[Kestrel Desktop v0.4.1](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.4.1) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+[Kestrel Desktop v0.5.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
 
 安裝檔未經簽署，macOS Gatekeeper 和 Windows SmartScreen 可能會顯示警告。本機建置：
 
@@ -320,6 +320,8 @@ curl -s http://127.0.0.1:8787/v1/chat/completions \
 ## 閘道額外負擔
 
 在 Apple M5（10 核）、macOS 26.5 上，用 release 建置對本程序內立即回應的 mock 上游實測，每個請求帶 4 KiB 請求本文和 `x-api-key`。流式回覆是 22 個逐塊傳送的 Anthropic 風格 SSE 事件。“直連”指同一用戶端不經 Kestrel 直接請求 mock，取三次執行的中位數：
+
+**v0.4.x · 2026-12-22** · [v0.5.0 ↗](docs/releases/v0.5.0.md#local-verification)
 
 | 場景 | 直連 p50 | 經 Kestrel p50 | 直連 p99 | 經 Kestrel p99 | 直連吞吐 | 經 Kestrel 吞吐 |
 | --- | --- | --- | --- | --- | --- | --- |

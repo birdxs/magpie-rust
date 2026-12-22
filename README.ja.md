@@ -4,17 +4,17 @@
 
 # Kestrel
 
-[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Messages → Chat 変換、トレイ操作、LAN 内の操作も可能なモバイル画面。オフラインでは画面のみ利用可能です。
+[**v0.5.0**](docs/releases/v0.5.0.md) · Messages → Chat 変換、トレイ操作、LAN 内の操作も可能なモバイル画面。オフラインでは画面のみ利用可能です。
 
 ### 見守る。振り分ける。守り抜く。
 
 **Magpie の軽量な代替。モデル一覧はそのまま、ワンクリックで接続も復元も。**
 
-**+51 µs** JSON p50 · **&lt;6 MiB RAM** (待機時) · **3.84 MiB** macOS arm64
+**+61 µs** JSON p50 · **&lt;6 MiB RAM** (待機時) · **3.90 MiB** macOS arm64
 
-[![Release](https://img.shields.io/github/v/release/wunianze666-netizen/kestrel?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/releases/latest) [![CI](https://img.shields.io/github/actions/workflow/status/wunianze666-netizen/kestrel/ci.yml?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Binary](https://img.shields.io/badge/CLI-3.84_MiB-ca7439?style=for-the-badge)](docs/releases/v0.4.1.md) [![RAM](https://img.shields.io/badge/idle_RAM-3.80_MiB-287967?style=for-the-badge)](docs/releases/v0.4.1.md) [![Latency](https://img.shields.io/badge/p50-%2B51_µs-315c85?style=for-the-badge)](docs/releases/v0.4.1.md) [![License](https://img.shields.io/badge/license-MIT-596376?style=for-the-badge)](LICENSE)
+[![Release](https://img.shields.io/badge/Release-v0.5.0-blue?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.0) [![CI](https://img.shields.io/github/actions/workflow/status/wunianze666-netizen/kestrel/ci.yml?style=for-the-badge)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![Binary](https://img.shields.io/badge/CLI-3.90_MiB-ca7439?style=for-the-badge)](docs/releases/v0.5.0.md) [![RAM](https://img.shields.io/badge/idle_RAM-3.8_MiB-287967?style=for-the-badge)](docs/releases/v0.5.0.md) [![Latency](https://img.shields.io/badge/p50-%2B61_µs-315c85?style=for-the-badge)](docs/releases/v0.5.0.md) [![License](https://img.shields.io/badge/license-MIT-596376?style=for-the-badge)](LICENSE)
 
-<h4><a href="https://wunianze666-netizen.github.io/kestrel/?lang=ja">🌐 公式サイト</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.1/kestrel-desktop-macos-arm64.dmg">🍎 ダウンロード Mac (.dmg)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.1/kestrel-desktop-windows-x64.msi">🪟 ダウンロード Windows (.msi)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.4.1/kestrel-desktop-linux-x64.AppImage">🐧 ダウンロード Linux</a> · <a href="https://github.com/wunianze666-netizen/kestrel/discussions">💬 議論</a></h4>
+<h4><a href="https://wunianze666-netizen.github.io/kestrel/?lang=ja">🌐 公式サイト</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.0/kestrel-desktop-macos-arm64.dmg">🍎 ダウンロード Mac (.dmg)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.0/kestrel-desktop-windows-x64.msi">🪟 ダウンロード Windows (.msi)</a> · <a href="https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.0/kestrel-desktop-linux-x64.AppImage">🐧 ダウンロード Linux</a> · <a href="https://github.com/wunianze666-netizen/kestrel/discussions">💬 議論</a></h4>
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **日本語** · [한국어](README.ko.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
@@ -38,7 +38,7 @@
 | 別のモデル一覧は古くなる | 元のモデル ID を転送 |
 | 手作業で設定を失いやすい | バイト単位でバックアップと復元 |
 | 再試行で障害が見えず費用が増える | 切替履歴とローカル上限 |
-| CLI + UI | 3.84 MiB CLI · Tauri 2 |
+| CLI + UI | 3.90 MiB CLI · Tauri 2 |
 
 ## 🤖 AI エージェントに一文でセットアップを依頼
 
@@ -61,7 +61,7 @@ kestrel disconnect codex
 kestrel down
 ```
 
-[macOS arm64 · v0.4.1](docs/releases/v0.4.1.md) · 起動 **2.08 ms** p50 · RSS **3.80 MiB** (待機時) → **8.73 MiB** (負荷試験後)
+[macOS arm64 · v0.5.0](docs/releases/v0.5.0.md) · JSON **+61 µs** p50 · SSE **+91 µs** p50 · RSS **3.8 → 5.6 MiB**
 
 [公式サイト](https://wunianze666-netizen.github.io/kestrel/?lang=ja) · [クイックスタート](#start) · [Kestrel Desktop](#desktop) · [トラブルシューティング](#help) · [実測結果](#performance) · [リリース](https://github.com/wunianze666-netizen/kestrel/releases)
 
@@ -118,7 +118,7 @@ curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/sc
 kestrel --version
 ```
 
-必要に応じて表示された `export PATH=...` で `~/.local/bin` を追加してください。バージョン指定は `... | sh -s v0.4.1`
+必要に応じて表示された `export PATH=...` で `~/.local/bin` を追加してください。バージョン指定は `... | sh -s v0.5.0`
 
 Windows x86_64 — ZIP と .sha256 をダウンロードし、Get-FileHash で検証します。 [デプロイ手順](docs/deployment.md#install-a-github-release)
 
@@ -235,7 +235,7 @@ curl --fail http://127.0.0.1:8787/healthz
   <img src="docs/screenshots/app-dashboard-light.png" alt="Kestrel Desktop · ダッシュボード" width="900" />
 </picture>
 
-[Kestrel Desktop v0.4.1](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.4.1) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+[Kestrel Desktop v0.5.0](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.0) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
 
 インストーラーは未署名のため、macOS Gatekeeper や Windows SmartScreen で警告が表示される場合があります。
 
@@ -285,6 +285,8 @@ Apple M5 で即時応答するローカルモックを使用。モデル処理�
 
 Apple M5 (10 コア) · macOS 26.5 · 4 KiB + `x-api-key` · 22 × Anthropic SSE
 
+**v0.4.x · 2026-12-22** · [v0.5.0 ↗](docs/releases/v0.5.0.md#local-verification)
+
 | API | p50 直結 | p50 Kestrel | p99 直結 | p99 Kestrel | スループット (直結) | スループット (Kestrel) |
 | --- | --- | --- | --- | --- | --- | --- |
 | JSON | 35 µs | 87 µs (+51 µs) | 67 µs | 108 µs (+41 µs) | 39,300 req/s | 15,300 req/s |
@@ -292,7 +294,7 @@ Apple M5 (10 コア) · macOS 26.5 · 4 KiB + `x-api-key` · 22 × Anthropic SSE
 
 既定値で 200 回の予熱後に 2000 回逐次測定。スループットは 32 並列で 5 秒間測定します。既定では 2 秒に 4096 種類（約 2000 件/秒）を超えると拒否されるため重複判定を無効にします。 `--duplicate-window-ms 0` · `duplicate_tracker_capacity`
 
-JSON +51 µs p50 · SSE +82 µs p50 · 15.3k / 7.4k req/s · RSS 3.6 → 5.8 MiB
+v0.4.x · JSON +51 µs p50 · SSE +82 µs p50 · 15.3k / 7.4k req/s · RSS 3.6 → 5.8 MiB
 
 ```sh
 cargo build --release --locked

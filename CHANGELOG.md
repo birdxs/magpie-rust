@@ -5,7 +5,9 @@ All notable changes to Kestrel are recorded here. The format follows
 
 ## [Unreleased]
 
-- [v0.5.0 candidate](docs/releases/v0.5.0.md) adds an opt-in Messages to Chat adapter, desktop tray and paired LAN dashboard with optional controls. Dispatched writes now require shared idempotency for failover.
+## [0.5.0] - 2026-12-22
+
+- [v0.5.0](docs/releases/v0.5.0.md) adds an opt-in Messages to Chat adapter, desktop tray and paired LAN dashboard with optional controls. Dispatched writes now require shared idempotency for failover.
 
 ## [0.4.1] - 2026-12-22
 
@@ -114,7 +116,8 @@ All notable changes to Kestrel are recorded here. The format follows
 - CLI archives for three platforms, checksums, shell installer, Docker
   Compose, deployment documentation and a static website.
 
-[Unreleased]: https://github.com/wunianze666-netizen/kestrel/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/wunianze666-netizen/kestrel/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/wunianze666-netizen/kestrel/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/wunianze666-netizen/kestrel/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/wunianze666-netizen/kestrel/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/wunianze666-netizen/kestrel/compare/v0.2.0...v0.3.0

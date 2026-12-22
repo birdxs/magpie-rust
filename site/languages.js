@@ -21,7 +21,7 @@ const translations = {
     "gain1": "Forward the original model ID",
     "gain2": "Back up and restore exact bytes",
     "gain3": "Explicit failover history and local budgets",
-    "intro": "A lightweight Magpie alternative. Keep your model list in sync and connect in one reversible step.",
+    "intro": "Connect Claude Code, Codex and OpenCode. Route Messages to Chat and pause requests from the tray or a paired phone.",
     "budget": "Budget limits",
     "caps": "Limit body bytes per request and total bytes and requests per X-Kestrel-Task-Id. HTTP 400 names the flag to change in error.message and includes reason, estimate and limit.",
     "duplicates": "Duplicate blocking",
@@ -30,7 +30,7 @@ const translations = {
     "health": "GET /healthz returns 200 ok when the gateway is running. It does not test the upstream or credentials.",
     "artifacts": "The installers are unsigned. macOS Gatekeeper and Windows SmartScreen may show warnings.",
     "source": "Build from source with stable Rust and Cargo",
-    "installer": "The installer checks the latest release against .sha256 and installs it in ~/.local/bin.",
+    "installer": "The installer checks v0.5.0 against .sha256 and installs it in ~/.local/bin.",
     "windows": "Download the ZIP and .sha256, then verify with Get-FileHash.",
     "guide": "Deployment",
     "platforms": "Supported platforms",
@@ -86,7 +86,7 @@ const translations = {
     "gain1": "原样转发模型 ID",
     "gain2": "自动备份，逐字节还原",
     "gain3": "显式故障转移记录与本地预算",
-    "intro": "轻量平替 Magpie。模型目录零漂移，一键接入，原样还原。",
+    "intro": "接入 Claude Code、Codex 和 OpenCode。将 Messages 转为 Chat，通过托盘或已配对的手机暂停请求。",
     "budget": "预算限制",
     "caps": "限制单次请求体字节数，按 X-Kestrel-Task-Id 限制累计字节数和请求数。HTTP 400 的 error.message 指出需调整的参数，并附 reason、estimate 和 limit。",
     "duplicates": "重复拦截",
@@ -95,7 +95,7 @@ const translations = {
     "health": "GET /healthz 返回 200 ok 表示网关在运行，不检测上游或凭据。",
     "artifacts": "安装包未签名，macOS Gatekeeper 和 Windows SmartScreen 可能会显示警告。",
     "source": "用稳定版 Rust 和 Cargo 从源码构建",
-    "installer": "安装脚本用 .sha256 校验最新版本并安装到 ~/.local/bin。",
+    "installer": "安装脚本用 .sha256 校验 v0.5.0 并安装到 ~/.local/bin。",
     "windows": "下载 ZIP 和 .sha256，用 Get-FileHash 校验。",
     "guide": "部署指南",
     "platforms": "支持平台",
@@ -151,7 +151,7 @@ const translations = {
     "gain1": "原樣轉送模型 ID",
     "gain2": "自動備份，逐位元組還原",
     "gain3": "明確的容錯移轉紀錄與本機預算",
-    "intro": "輕量替代 Magpie。模型目錄零漂移，一鍵接入，完整還原。",
+    "intro": "接入 Claude Code、Codex 和 OpenCode。將 Messages 轉為 Chat，從系統匣或已配對的手機暫停請求。",
     "budget": "預算限制",
     "caps": "限制單次請求本文位元組數，按 X-Kestrel-Task-Id 限制累計位元組數和請求數。HTTP 400 的 error.message 指出需調整的參數，並附 reason、estimate 和 limit。",
     "duplicates": "重複攔截",
@@ -160,7 +160,7 @@ const translations = {
     "health": "GET /healthz 返回 200 ok 表示閘道在執行，不檢測上游或認證資訊。",
     "artifacts": "安裝檔未經簽署，macOS Gatekeeper 和 Windows SmartScreen 可能會顯示警告。",
     "source": "用穩定版 Rust 和 Cargo 從原始碼建置",
-    "installer": "安裝腳本用 .sha256 驗證最新版本並安裝到 ~/.local/bin。",
+    "installer": "安裝腳本用 .sha256 驗證 v0.5.0 並安裝到 ~/.local/bin。",
     "windows": "下載 ZIP 和 .sha256，用 Get-FileHash 驗證。",
     "guide": "部署指南",
     "platforms": "支援平臺",
@@ -216,7 +216,7 @@ const translations = {
     "gain1": "元のモデル ID を転送",
     "gain2": "バイト単位でバックアップと復元",
     "gain3": "切替履歴とローカル上限",
-    "intro": "Magpie の軽量な代替。モデル一覧はそのまま、ワンクリックで接続も復元も。",
+    "intro": "Claude Code、Codex、OpenCode を接続。Messages を Chat に変換し、トレイやペアリング済みのスマホからリクエストを一時停止できます。",
     "budget": "利用上限",
     "caps": "本文のバイト数をリクエストごとに、合計バイト数と回数を X-Kestrel-Task-Id ごとに制限します。HTTP 400 の error.message に変更すべき引数を示し、reason、estimate、limit を返します。",
     "duplicates": "重複の防止",
@@ -225,7 +225,7 @@ const translations = {
     "health": "GET /healthz の 200 ok はゲートウェイの稼働のみを示し、転送先や認証情報は検証しません。",
     "artifacts": "インストーラーは未署名のため、macOS Gatekeeper や Windows SmartScreen で警告が表示される場合があります。",
     "source": "安定版 Rust と Cargo でソースからビルド",
-    "installer": "最新リリースを .sha256 で検証して ~/.local/bin にインストールします。",
+    "installer": "v0.5.0を .sha256 で検証して ~/.local/bin にインストールします。",
     "windows": "ZIP と .sha256 をダウンロードし、Get-FileHash で検証します。",
     "guide": "デプロイ手順",
     "platforms": "対応環境",
@@ -281,7 +281,7 @@ const translations = {
     "gain1": "원래 모델 ID 전달",
     "gain2": "바이트 단위 백업 및 복원",
     "gain3": "장애 조치 기록과 로컬 한도",
-    "intro": "가벼운 Magpie 대안. 모델 목록을 그대로 유지하고 한 번에 연결하고 복원하세요.",
+    "intro": "Claude Code, Codex, OpenCode를 연결하세요. Messages를 Chat으로 변환하고 트레이나 페어링된 휴대폰에서 요청을 일시 중지할 수 있습니다.",
     "budget": "사용 한도",
     "caps": "요청별 본문 크기와 X-Kestrel-Task-Id별 총 바이트 및 요청 수를 제한합니다. HTTP 400의 error.message에 조정할 옵션을 표시하고 reason, estimate, limit을 반환합니다.",
     "duplicates": "중복 차단",
@@ -290,7 +290,7 @@ const translations = {
     "health": "GET /healthz의 200 ok는 게이트웨이 실행 상태만 나타냅니다. 업스트림과 인증 정보는 검사하지 않습니다.",
     "artifacts": "설치 파일에 서명이 없어 macOS Gatekeeper와 Windows SmartScreen에서 경고가 표시될 수 있습니다.",
     "source": "안정 버전 Rust와 Cargo로 소스 빌드",
-    "installer": "최신 릴리스를 .sha256으로 검증하고 ~/.local/bin에 설치합니다.",
+    "installer": "v0.5.0을 .sha256으로 검증하고 ~/.local/bin에 설치합니다.",
     "windows": "ZIP과 .sha256을 내려받아 Get-FileHash로 검증하세요.",
     "guide": "배포 안내",
     "platforms": "지원 플랫폼",
@@ -346,7 +346,7 @@ const translations = {
     "gain1": "ID de modelo original",
     "gain2": "Copia y restauración byte a byte",
     "gain3": "Registro de conmutación y límites locales",
-    "intro": "Una alternativa ligera a Magpie. Mantén tu catálogo al día y conecta en un paso reversible.",
+    "intro": "Conecta Claude Code, Codex y OpenCode. Convierte Messages a Chat y pausa solicitudes desde la bandeja o el móvil vinculado.",
     "budget": "Límites de uso",
     "caps": "Limita los bytes del cuerpo por solicitud y el total de bytes y solicitudes por X-Kestrel-Task-Id. La respuesta HTTP 400 indica en error.message qué opción ajustar e incluye reason, estimate y limit.",
     "duplicates": "Bloqueo de duplicados",
@@ -355,7 +355,7 @@ const translations = {
     "health": "GET /healthz devuelve 200 ok si la pasarela funciona. No comprueba el servidor de destino ni las credenciales.",
     "artifacts": "Los instaladores no están firmados. macOS Gatekeeper y Windows SmartScreen pueden mostrar advertencias.",
     "source": "Compilar con Rust estable y Cargo",
-    "installer": "El instalador verifica la última versión con .sha256 y la instala en ~/.local/bin.",
+    "installer": "El instalador verifica v0.5.0 con .sha256 y la instala en ~/.local/bin.",
     "windows": "Descarga el ZIP y .sha256 y verifica con Get-FileHash.",
     "guide": "Despliegue",
     "platforms": "Plataformas compatibles",
@@ -411,7 +411,7 @@ const translations = {
     "gain1": "Originale Modell-ID weiterleiten",
     "gain2": "Bytegenau sichern und wiederherstellen",
     "gain3": "Protokollierte Ausweichrouten und lokale Limits",
-    "intro": "Die schlanke Magpie-Alternative. Deine Modellliste bleibt aktuell und die Verbindung lässt sich rückgängig machen.",
+    "intro": "Verbinde Claude Code, Codex und OpenCode. Übersetze Messages in Chat und pausiere Anfragen über das Tray oder ein gekoppeltes Smartphone.",
     "budget": "Budgets",
     "caps": "Begrenzt die Größe des Anfragekörpers sowie Gesamtbytes und Anfragen pro X-Kestrel-Task-Id. HTTP 400 nennt in error.message die anzupassende Option und liefert reason, estimate und limit.",
     "duplicates": "Duplikaterkennung",
@@ -420,7 +420,7 @@ const translations = {
     "health": "GET /healthz meldet 200 ok, wenn das Gateway läuft. Zielserver und Zugangsdaten werden nicht geprüft.",
     "artifacts": "Die Installationspakete sind nicht signiert. macOS Gatekeeper und Windows SmartScreen können Warnungen anzeigen.",
     "source": "Mit stabilem Rust und Cargo aus dem Quellcode bauen",
-    "installer": "Das Skript prüft die neueste Version anhand von .sha256 und installiert sie in ~/.local/bin.",
+    "installer": "Das Skript prüft v0.5.0 anhand von .sha256 und installiert sie in ~/.local/bin.",
     "windows": "Lade ZIP und .sha256 herunter und prüfe die Datei mit Get-FileHash.",
     "guide": "Bereitstellung",
     "platforms": "Unterstützte Plattformen",
@@ -476,7 +476,7 @@ const translations = {
     "gain1": "Identifiant du modèle inchangé",
     "gain2": "Sauvegarde et restauration à l’octet près",
     "gain3": "Historique des bascules et limites locales",
-    "intro": "Une alternative légère à Magpie. Gardez votre catalogue à jour et connectez vos outils en un clic réversible.",
+    "intro": "Connectez Claude Code, Codex et OpenCode. Convertissez Messages en Chat et suspendez les requêtes depuis la zone de notification ou un téléphone associé.",
     "budget": "Quotas",
     "caps": "Limite la taille du corps par requête et le cumul des octets et des requêtes par X-Kestrel-Task-Id. La réponse HTTP 400 indique dans error.message l’option à modifier et fournit reason, estimate et limit.",
     "duplicates": "Blocage des doublons",
@@ -485,7 +485,7 @@ const translations = {
     "health": "GET /healthz renvoie 200 ok si la passerelle fonctionne, sans vérifier le serveur cible ni les identifiants.",
     "artifacts": "Les programmes d’installation ne sont pas signés. macOS Gatekeeper et Windows SmartScreen peuvent afficher un avertissement.",
     "source": "Compiler avec Rust stable et Cargo",
-    "installer": "Le script vérifie la dernière version avec .sha256 et l’installe dans ~/.local/bin.",
+    "installer": "Le script vérifie v0.5.0 avec .sha256 et l’installe dans ~/.local/bin.",
     "windows": "Téléchargez le ZIP et le fichier .sha256 puis vérifiez avec Get-FileHash.",
     "guide": "Déploiement",
     "platforms": "Plateformes prises en charge",
@@ -528,7 +528,7 @@ const storageKey = "kestrel.locale";
 function displayLanguage(lang) {
   const strings = translations[lang];
   document.documentElement.lang = picker.value = lang;
-  document.title = "Kestrel · " + strings.headline;
+  document.title = "Kestrel v0.5.0 · " + strings.headline;
   document.querySelector('meta[name="description"]').content = strings.intro;
   picker.setAttribute("aria-label", strings.language);
   for (const node of document.querySelectorAll("[data-i18n]")) {
@@ -558,7 +558,7 @@ picker.addEventListener("change", () => {
 
 const copyButton = document.querySelector("#copy");
 copyButton.addEventListener("click", async () => {
-  const command = "curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh";
+  const command = "curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/v0.5.0/scripts/install.sh | sh -s -- v0.5.0";
   try {
     await navigator.clipboard.writeText(command);
     copyButton.firstChild.textContent = "✓ ";
