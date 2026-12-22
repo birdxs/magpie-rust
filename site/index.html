@@ -82,206 +82,201 @@ th, td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid var(-
 .arch { width: 100%; height: auto; max-width: 56rem; display: block; }
 footer { padding-block: 2rem 3rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
 footer p { margin: .25rem 0; }
+body { overflow-wrap: anywhere; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+h1 { text-wrap: balance; line-height: 1.18; }
+select { font: inherit; color: var(--text); background: var(--panel); padding: .4rem; border-radius: .5rem; border: 1px solid var(--line); }
+#desktop img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
+#desktop picture { display: block; max-width: 60rem; margin: 1.5rem auto; }
+#desktop .two { align-items: center; }
+.flow { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+.flow span { padding: .5rem; background: var(--panel); border-radius: .5rem; }
+@media (max-width: 45rem) {
+  nav { order: 3; }
+
+  th, td { padding: .35rem; }
+  table { table-layout: fixed; font-size: .85rem; }
+  .flow { flex-direction: column; }
+  .flow b { transform: rotate(90deg); }
+}
 </style>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main"><span data-i18n="skip">Skip to content</span></a>
 <header class="wrap top">
-  <a class="brand" href="./" aria-label="Kestrel home">
-    <img src="logo-mark.svg" width="32" height="32" alt="">
-    Kestrel
-  </a>
-  <nav aria-label="Sections">
-    <a href="#features">Features</a>
-    <a href="#install">Install</a>
+  <a class="brand" href="./"><img src="logo-mark.svg" width="32" height="32" alt=""> Kestrel</a>
+  <nav>
+    <a href="#features"><span data-i18n="features">Features</span></a>
+    <a href="#desktop">Kestrel Desktop</a>
+    <a href="#install"><span data-i18n="install">Install</span></a>
     <a href="#docker">Docker</a>
     <a href="#cli">CLI</a>
-    <a href="#architecture">Architecture</a>
-    <a href="#privacy">Privacy</a>
-    <a href="#verified">Verified</a>
-    <a href="https://github.com/wunianze666-netizen/kestrel">GitHub</a>
+    <a href="#architecture"><span data-i18n="architecture">Architecture</span></a>
+    <a href="#privacy"><span data-i18n="privacy">Privacy and limits</span></a>
+    <a href="#verified"><span data-i18n="verified">Benchmarks</span></a>
   </nav>
+  <select id="language" aria-label="Language">
+    <option value="en" lang="en">English</option>
+    <option value="zh-CN" lang="zh-CN">简体中文</option>
+    <option value="zh-TW" lang="zh-TW">繁體中文</option>
+    <option value="ja" lang="ja">日本語</option>
+    <option value="ko" lang="ko">한국어</option>
+    <option value="es" lang="es">Español</option>
+    <option value="de" lang="de">Deutsch</option>
+    <option value="fr" lang="fr">Français</option>
+  </select>
 </header>
-
 <main id="main" class="wrap">
   <div class="hero">
     <div>
-      <p class="eyebrow">127.0.0.1:8787 · single Rust binary · MIT</p>
-      <h1>A local gateway that hovers over every AI request before it reaches the model.</h1>
-      <p class="lead">Kestrel sits between Claude Code, Codex or OpenCode and one OpenAI- or Anthropic-compatible upstream. It caps request bytes and request counts per task, stops identical requests that repeat inside a time window, and ends broken SSE streams with an error instead of a silent success. Every refusal is an HTTP 400 that names the flag to change.</p>
+      <p class="eyebrow">127.0.0.1:8787 · Rust · MIT</p>
+      <h1><span data-i18n="headline">A local gateway that checks every AI request before it reaches the model.</span></h1>
+      <p class="lead"><span data-i18n="intro">One Rust binary connects Claude Code, Codex and OpenCode to a single OpenAI- or Anthropic-compatible API. Set per-task budgets, block repeated requests and detect broken SSE streams.</span></p>
       <div class="cta">
-        <a class="btn primary" href="#install">Install</a>
-        <a class="btn" href="https://github.com/wunianze666-netizen/kestrel">View on GitHub</a>
-        <a class="btn" href="https://github.com/wunianze666-netizen/kestrel/releases">Releases</a>
+        <a class="btn primary" href="#install"><span data-i18n="install">Install</span></a>
+        <a class="btn" href="#desktop">Kestrel Desktop</a>
+        <a class="btn" href="https://github.com/wunianze666-netizen/kestrel">GitHub</a>
+        <a class="btn" href="https://github.com/wunianze666-netizen/kestrel/releases"><span data-i18n="release">Releases</span></a>
       </div>
     </div>
   </div>
-
   <div class="heroart">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="hero-dark.svg">
-      <img src="hero.svg" width="1200" height="530" alt="Claude Code, Codex and OpenCode flow through Kestrel on 127.0.0.1:8787 to one upstream. Kestrel checks request bytes, task budgets, duplicates and SSE streams, and stops over-budget requests with HTTP 400. Measured overhead: +51 µs p50 for JSON, +82 µs p50 for SSE, 15.3k / 7.4k req/s, 3.6–5.8 MiB memory.">
+      <img src="hero.svg" width="1200" height="530" alt="Claude Code · Codex · OpenCode → Kestrel → API">
     </picture>
   </div>
-
-  <div class="heroart">
-  <figure class="demo">
-      <img src="demo.svg" width="1080" height="619" alt="Terminal session: kestrel init writes the config, kestrel serve starts on 127.0.0.1:8787, a request returns HTTP 200, an over-budget request gets HTTP 400 telling you to raise --max-request-bytes, and /healthz returns ok.">
-      <figcaption class="caption"><span class="tag tested">recorded</span> Real output from <code>scripts/brand/demo.py</code> against a local mock upstream.</figcaption>
-  </figure>
-  </div>
-
-  <section id="features" aria-labelledby="features-h">
-    <h2 id="features-h">What it does</h2>
+  <section id="desktop">
+    <h2>Kestrel Desktop</h2>
+    <p><span data-i18n="desktopText">Start and stop the same kestrel binary with Tauri 2, write settings as with kestrel init, copy client commands and edit budgets and the duplicate window. The dashboard polls GET /kestrel/status every second for task budgets, connectivity, p50/p99 latency and recent requests. Blocked requests appear in red with reasons. The app follows the system theme and offers eight languages in the header.</span></p>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="app-dashboard-dark.png">
+      <img src="app-dashboard-light.png" data-alt="tabDashboard" alt="Dashboard">
+    </picture>
+    <div class="two">
+      <div>
+        <p>macOS arm64 (.dmg) · Windows x64 (.msi, .exe) · Linux x64 (.AppImage, .deb)</p>
+        <p><span data-i18n="artifacts">Unsigned workflow artifacts only, not yet in releases. Expect warnings from macOS Gatekeeper and Windows SmartScreen.</span></p>
+        <a class="btn" href="https://github.com/wunianze666-netizen/kestrel/actions/workflows/desktop.yml">GitHub Actions ↗</a>
+      </div>
+      <a href="app-wizard-light.png"><img src="app-wizard-light.png" data-alt="wizardTitle" alt="Set up Kestrel"></a>
+    </div>
+  </section>
+  <section id="features">
+    <h2><span data-i18n="features">Features</span></h2>
     <div class="grid">
       <div class="card">
         <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="11" width="24" height="7" rx="3.5" fill="none" style="stroke:var(--green)" stroke-width="2"/><rect x="4" y="13" width="12" height="3" rx="1.5" style="fill:var(--green)"/></svg>
-        <h3>Budget guardrails</h3>
-        <p>Per-request body-byte cap, plus per-task caps on request count and input bytes via <code>X-Kestrel-Task-Id</code>. Over budget returns <code>400</code> with <code>reason</code>, <code>estimate</code> and <code>limit</code>.</p>
+        <h3><span data-i18n="budget">Budget limits</span></h3>
+        <p><span data-i18n="caps">Limit body bytes per request and total bytes and requests per X-Kestrel-Task-Id. HTTP 400 names the flag to change in error.message and includes reason, estimate and limit.</span></p>
       </div>
       <div class="card">
         <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" style="stroke:var(--red)" stroke-width="2"/><path d="M7 21 L21 7" style="stroke:var(--red)" stroke-width="2"/></svg>
-        <h3>Duplicate blocking</h3>
-        <p>Identical requests (method, path, auth, task and body) that repeat inside the window are rejected with <code>duplicate_request</code> before they reach the upstream. Only connection failures are retried, and only if you allow it.</p>
+        <h3><span data-i18n="duplicates">Duplicate blocking</span></h3>
+        <p><span data-i18n="window">Repeated requests with the same method, path, query, credentials, task and body beyond the window’s allowance are rejected before forwarding (duplicate_request).</span></p>
       </div>
       <div class="card">
         <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 8h22M3 14h16M3 20h10" style="stroke:var(--blue)" stroke-width="2" stroke-linecap="round"/></svg>
-        <h3>JSON and SSE</h3>
-        <p>JSON responses and server-sent events pass through in original byte order. A <code>tool_calls</code> finish with no tool deltas, or an upstream disconnect, ends the stream with an error.</p>
+        <h3>JSON / SSE</h3>
+        <p><span data-i18n="stream">JSON and SSE keep their byte order. A tool_calls finish without tool deltas or a lost upstream connection ends the stream with an error. Streams are never retried.</span></p>
       </div>
       <div class="card">
         <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 15 L11 21 L24 7" fill="none" style="stroke:var(--green)" stroke-width="2.5" stroke-linecap="round"/></svg>
-        <h3><code>/healthz</code></h3>
-        <p><code>GET /healthz</code> returns <code>200 ok</code> when the gateway is up. It does not check upstream reachability or authorization.</p>
+        <h3>/healthz</h3>
+        <p><span data-i18n="health">GET /healthz returns 200 ok when the gateway is running. It does not test the upstream or credentials.</span></p>
       </div>
       <div class="card">
         <svg class="icon" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="6" y="12" width="16" height="12" rx="2" fill="none" style="stroke:var(--amber)" stroke-width="2"/><path d="M9 12V9a5 5 0 0 1 10 0v3" fill="none" style="stroke:var(--amber)" stroke-width="2"/></svg>
-        <h3>Local privacy boundary</h3>
-        <p>Binds <code>127.0.0.1:8787</code> by default. Logs leave out bodies, prompts, model text, query strings, <code>Authorization</code>, <code>x-api-key</code> and raw task IDs. No telemetry.</p>
+        <h3>127.0.0.1</h3>
+        <p><span data-i18n="keys">Keys stay in the client. Kestrel reads no key files and forwards Authorization and x-api-key unchanged to --upstream only. No telemetry.</span></p>
       </div>
     </div>
   </section>
-
-  <section id="install" aria-labelledby="install-h">
-    <h2 id="install-h">Install</h2>
+  <section id="install">
+    <h2><span data-i18n="install">Install</span></h2>
     <div class="two">
       <div>
-        <h3>From a GitHub Release</h3>
-        <p>Linux x86_64 and macOS arm64. The script verifies the archive against its <code>.sha256</code> file and installs to <code>~/.local/bin/kestrel</code>.</p>
+        <h3>Linux x86_64 · macOS arm64</h3>
+        <p><span data-i18n="installer">The installer checks the latest release against .sha256 and installs it in ~/.local/bin.</span></p>
         <pre><code>curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh
 kestrel init --upstream https://api.anthropic.com
 kestrel serve
-export ANTHROPIC_BASE_URL=http://127.0.0.1:8787   # then run claude</code></pre>
-        <p>Codex and OpenCode setup: <a href="https://github.com/wunianze666-netizen/kestrel#3-point-your-agent-at-kestrel">README quick start</a>.</p>
-        <p>Windows x86_64: download the ZIP and its <code>.sha256</code> from <a href="https://github.com/wunianze666-netizen/kestrel/releases">Releases</a> and verify with <code>Get-FileHash</code>.</p>
+export ANTHROPIC_BASE_URL=http://127.0.0.1:8787
+claude</code></pre>
+        <a class="readme" href="https://github.com/wunianze666-netizen/kestrel/blob/main/README.md"><span data-i18n="tabSetup">Connect clients</span> · Claude Code / Codex / OpenCode</a>
       </div>
       <div>
-        <h3>From source</h3>
-        <p>Needs stable Rust and Cargo.</p>
+        <h3>Windows x86_64</h3>
+        <p><a href="https://github.com/wunianze666-netizen/kestrel/releases"><span data-i18n="release">Releases</span></a> · <span data-i18n="windows">Download the ZIP and .sha256, then verify with Get-FileHash.</span></p>
+        <h3><span data-i18n="source">Build from source with stable Rust and Cargo</span></h3>
         <pre><code>cargo build --release --locked
 ./target/release/kestrel --version</code></pre>
-        <p>Full steps: <a href="https://github.com/wunianze666-netizen/kestrel/blob/HEAD/docs/deployment.md">deployment guide</a> · <a href="https://github.com/wunianze666-netizen/kestrel/blob/HEAD/docs/support-matrix.md">support matrix</a>.</p>
+        <p><a href="https://github.com/wunianze666-netizen/kestrel/blob/main/docs/deployment.md"><span data-i18n="guide">Deployment</span></a> · <a href="https://github.com/wunianze666-netizen/kestrel/blob/main/docs/support-matrix.md"><span data-i18n="platforms">Supported platforms</span></a></p>
       </div>
     </div>
+    <figure class="demo">
+      <img src="demo.svg" width="1080" height="619" alt="kestrel init → kestrel serve → HTTP 200 / HTTP 400 → /healthz">
+      <figcaption class="caption"><span data-i18n="mock">Recorded with a local mock server</span> · <code>scripts/brand/demo.py</code></figcaption>
+    </figure>
   </section>
-
-  <section id="docker" aria-labelledby="docker-h">
-    <h2 id="docker-h">Docker</h2>
-    <p>Compose publishes the gateway on host loopback only (<code>127.0.0.1:8787</code>). Replace the placeholder upstream with one reachable from inside the container.</p>
+  <section id="docker">
+    <h2>Docker</h2>
+    <p><span data-i18n="dockerText">Compose binds only to host loopback (127.0.0.1:8787). Choose an upstream reachable from the container. Add authentication and TLS before exposing the gateway beyond localhost.</span></p>
     <pre><code>KESTREL_UPSTREAM=http://upstream.example.invalid:8080 docker compose up --build
 curl --fail http://127.0.0.1:8787/healthz</code></pre>
-    <p>Kestrel has no built-in client authentication or TLS. Put both in front of it before exposing it beyond localhost.</p>
   </section>
-
-  <section id="cli" aria-labelledby="cli-h">
-    <h2 id="cli-h">CLI</h2>
-    <pre><code>kestrel init --upstream http://127.0.0.1:8080   # writes ~/.config/kestrel/kestrel.env
+  <section id="cli">
+    <h2>CLI</h2>
+    <pre><code>kestrel init --upstream http://127.0.0.1:8080
 kestrel serve --max-task-requests 16 --duplicate-window-ms 2000</code></pre>
     <div class="scroll">
       <table>
-        <thead><tr><th scope="col">Flag</th><th scope="col">Env var</th><th scope="col">Default</th></tr></thead>
+        <thead><tr><th scope="col" data-i18n="flag">Flag</th><th scope="col" data-i18n="env">Env var</th><th scope="col" data-i18n="default">Default</th></tr></thead>
         <tbody>
           <tr><td><code>--listen</code></td><td><code>KESTREL_LISTEN</code></td><td><code>127.0.0.1:8787</code></td></tr>
-          <tr><td><code>--upstream</code></td><td><code>KESTREL_UPSTREAM</code></td><td>required</td></tr>
+          <tr><td><code>--upstream</code></td><td><code>KESTREL_UPSTREAM</code></td><td data-i18n="required">required</td></tr>
           <tr><td><code>--max-request-bytes</code></td><td><code>KESTREL_MAX_REQUEST_BYTES</code></td><td>1,048,576</td></tr>
           <tr><td><code>--max-task-requests</code></td><td><code>KESTREL_MAX_TASK_REQUESTS</code></td><td>32</td></tr>
           <tr><td><code>--max-task-input-bytes</code></td><td><code>KESTREL_MAX_TASK_INPUT_BYTES</code></td><td>8,388,608</td></tr>
-          <tr><td><code>--duplicate-window-ms</code></td><td><code>KESTREL_DUPLICATE_WINDOW_MS</code></td><td>2,000 (0 disables)</td></tr>
+          <tr><td><code>--duplicate-window-ms</code></td><td><code>KESTREL_DUPLICATE_WINDOW_MS</code></td><td data-i18n="disabled">2,000 (0 disables)</td></tr>
           <tr><td><code>--max-identical-requests</code></td><td><code>KESTREL_MAX_IDENTICAL_REQUESTS</code></td><td>3</td></tr>
           <tr><td><code>--max-attempts</code> / <code>--retries</code></td><td><code>KESTREL_MAX_ATTEMPTS</code> / <code>KESTREL_RETRIES</code></td><td>1 / 0</td></tr>
         </tbody>
       </table>
     </div>
   </section>
-
-  <section id="architecture" aria-labelledby="arch-h">
-    <h2 id="arch-h">Architecture</h2>
-    <svg class="arch" viewBox="0 0 900 220" role="img" aria-labelledby="arch-t arch-d" font-family="system-ui,sans-serif" font-size="15">
-      <title id="arch-t">Request path</title>
-      <desc id="arch-d">Agent sends a request to Kestrel on 127.0.0.1. Kestrel checks the request byte budget, the task budget and the duplicate window, rejecting with 400 if any fail, then forwards to the single upstream. Responses return as JSON or SSE through the stream guard, and usage goes to stderr JSON logs.</desc>
-      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs>
-      <rect style="fill:var(--panel);stroke:var(--blue)" x="10" y="70" width="140" height="60" rx="10"/><text x="80" y="96" style="fill:var(--text)" text-anchor="middle" font-size="13.5">Claude Code</text><text x="80" y="114" style="fill:var(--text)" text-anchor="middle" font-size="13.5">Codex · OpenCode</text>
-      <rect style="fill:var(--bg);stroke:var(--amber)" x="210" y="20" width="460" height="160" rx="12" stroke-width="2"/>
-      <text x="440" y="44" style="fill:var(--amber)" text-anchor="middle" font-family="ui-monospace,monospace">kestrel · 127.0.0.1</text>
-      <rect style="fill:var(--panel);stroke:var(--green)" x="230" y="62" width="130" height="44" rx="8"/><text x="295" y="89" style="fill:var(--text)" text-anchor="middle">Byte budget</text>
-      <rect style="fill:var(--panel);stroke:var(--green)" x="375" y="62" width="130" height="44" rx="8"/><text x="440" y="89" style="fill:var(--text)" text-anchor="middle">Task budget</text>
-      <rect style="fill:var(--panel);stroke:var(--red)" x="520" y="62" width="130" height="44" rx="8"/><text x="585" y="89" style="fill:var(--text)" text-anchor="middle">Duplicate window</text>
-      <rect style="fill:var(--panel);stroke:var(--blue)" x="230" y="122" width="420" height="40" rx="8"/><text x="440" y="147" style="fill:var(--text)" text-anchor="middle">Stream guard (JSON / SSE) · usage → stderr JSON</text>
-      <rect style="fill:var(--panel);stroke:var(--muted)" x="740" y="70" width="150" height="60" rx="10"/><text x="815" y="98" style="fill:var(--text)" text-anchor="middle">Upstream</text><text x="815" y="117" style="fill:var(--muted)" text-anchor="middle" font-size="12">OpenAI or Anthropic API</text>
-      <path d="M150 92 H222" style="stroke:var(--muted)" stroke-width="2" marker-end="url(#ah)"/>
-      <path d="M670 92 H732" style="stroke:var(--muted)" stroke-width="2" marker-end="url(#ah)"/>
-      <path d="M740 115 H670" style="stroke:var(--muted)" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ah)"/>
-      <path d="M222 140 H150 V128" style="stroke:var(--muted)" stroke-width="2" stroke-dasharray="5 4" fill="none" marker-end="url(#ah)"/>
-      <text x="440" y="205" style="fill:var(--red)" text-anchor="middle" font-size="13">Any failed check → 400 with reason, before the upstream is contacted</text>
-    </svg>
-    <p>One upstream, in-memory state (up to 4096 tasks and 4096 active duplicate digests), reset on restart. Details: <a href="https://github.com/wunianze666-netizen/kestrel/blob/HEAD/docs/architecture.md">architecture notes</a>.</p>
+  <section id="architecture">
+    <h2><span data-i18n="architecture">Architecture</span></h2>
+    <div class="flow">Claude Code / Codex / OpenCode <b>→</b> <span data-i18n="budget">Budget limits</span> <b>→</b> <span data-i18n="tasks">Task budgets</span> <b>→</b> <span data-i18n="duplicates">Duplicate blocking</span> <b>→</b> <span data-i18n="upstream">Upstream</span></div>
+    <p>JSON / SSE → Kestrel → CLI · response_usage → stderr · <a href="https://github.com/wunianze666-netizen/kestrel/blob/main/docs/architecture.md"><span data-i18n="architecture">Architecture</span></a></p>
+    <p><span data-i18n="limits">Up to 4096 tasks and 4096 active digests in memory, cleared on restart. No multi-server routing, load balancing or built-in authentication. Kestrel does not run models or fully replace Magpie.</span></p>
   </section>
-
-  <section id="privacy" aria-labelledby="privacy-h">
-    <h2 id="privacy-h">Privacy boundary and limits</h2>
-    <div class="two">
-      <ul class="facts">
-        <li>Listens on <code>127.0.0.1:8787</code> unless you set <code>--listen</code>.</li>
-        <li>Does not read key files. The client's <code>Authorization</code> or <code>x-api-key</code> header is forwarded to the upstream as-is.</li>
-        <li>Does not log full prompts, request bodies, model text, query strings, <code>Authorization</code>, <code>x-api-key</code> or raw task IDs.</li>
-        <li>Talks only to the <code>--upstream</code> address. No telemetry.</li>
-      </ul>
-      <ul class="facts">
-        <li>Budgets count request-body bytes and request counts. They are not tokens or money.</li>
-        <li>No GUI, persistence, multi-upstream routing or built-in auth.</li>
-        <li>SSE must be uncompressed, with events up to 1 MiB.</li>
-        <li>Kestrel is not a full replacement for Magpie. It covers local forwarding, budgets, duplicate blocking and SSE checks only.</li>
-      </ul>
-    </div>
+  <section id="privacy">
+    <h2><span data-i18n="privacy">Privacy and limits</span></h2>
+    <ul class="facts">
+      <li><span data-i18n="keys">Keys stay in the client. Kestrel reads no key files and forwards Authorization and x-api-key unchanged to --upstream only. No telemetry.</span></li>
+      <li><span data-i18n="logs">JSON logs on stderr (request, response_usage) omit query strings, bodies, prompts, model text, credentials and raw task IDs.</span></li>
+      <li><span data-i18n="usage">Budgets count requests and body bytes. Output bytes and reported tokens are statistics only. Usage estimates do not represent a bill or guaranteed savings.</span></li>
+      <li><span data-i18n="encoding">Uncompressed data only for usage parsing (first 1 MiB of JSON). SSE events must not exceed 1 MiB. Compressed SSE returns unsupported_sse_encoding.</span></li>
+      <li><span data-i18n="retry">Only connection failures are retried, up to the smaller of --max-attempts and 1 + --retries. Exhaustion returns 502. Upstream HTTP errors pass through unchanged.</span></li>
+    </ul>
   </section>
-
-  <section id="verified" aria-labelledby="verified-h">
-    <h2 id="verified-h">What has been verified</h2>
-    <div class="two">
-      <div class="card">
-        <h3><span class="tag tested">tested</span> Measured facts</h3>
-        <ul class="facts">
-          <li>21 tests, including replays of real Claude Code, Codex and OpenCode requests in <code>tests/clients.rs</code>.</li>
-          <li>Overhead on an Apple M5 against a local mock: +51 µs p50 for JSON, +82 µs p50 for SSE, 15.3k / 7.4k req/s, 3.6–5.8 MiB RSS. Reproduce with <code>cargo run --release --example overhead</code>.</li>
-          <li>On macOS arm64: <code>cargo fmt --check</code>, Clippy and a release build pass.</li>
-          <li>The <a href="https://github.com/wunianze666-netizen/kestrel/blob/HEAD/demo/index.html">offline demo</a> page was checked to load without network requests.</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h3><span class="tag demo">demo</span> Not measurements</h3>
-        <ul class="facts">
-          <li>The architecture diagram is illustrative.</li>
-          <li>Overhead numbers come from one machine and a mock that replies instantly. They do not include model time.</li>
-          <li>Usage figures are guardrail estimates, not a bill, and no savings amount is claimed.</li>
-        </ul>
-      </div>
+  <section id="verified">
+    <h2><span data-i18n="verified">Benchmarks</span></h2>
+    <div class="card">
+      <h3>JSON +51 µs p50 · SSE +82 µs p50</h3>
+      <p>15.3k / 7.4k req/s · 3.6–5.8 MiB RSS</p>
+      <p><span data-i18n="benchmark">Apple M5, local mock with immediate replies. Model time excluded. The diagram illustrates the request path.</span></p>
+      <pre><code>cargo run --release --example overhead</code></pre>
+      <p><span data-i18n="tests">Local tests replay real client requests without a model or internet once dependencies are installed.</span> <code>tests/clients.rs</code></p>
+      <p>macOS arm64 · cargo fmt --check · Clippy · cargo build --release · <a href="https://github.com/wunianze666-netizen/kestrel/blob/main/demo/index.html"><span data-i18n="offline">Offline demo</span></a></p>
     </div>
   </section>
 </main>
-
 <footer class="wrap">
-  <p><a href="https://github.com/wunianze666-netizen/kestrel">GitHub</a> · <a href="https://github.com/wunianze666-netizen/kestrel/blob/HEAD/README.zh-CN.md">中文文档</a> · <a href="https://github.com/wunianze666-netizen/kestrel/blob/HEAD/LICENSE">MIT License</a></p>
-  <p>This page loads no external fonts, scripts or trackers.</p>
+  <p><a href="https://github.com/wunianze666-netizen/kestrel">GitHub</a> · <a class="readme" href="https://github.com/wunianze666-netizen/kestrel/blob/main/README.md">README</a> · <a href="https://github.com/wunianze666-netizen/kestrel/blob/main/LICENSE">MIT</a></p>
+  <p><span data-i18n="footer">No external fonts, scripts or trackers.</span></p>
 </footer>
+<script src="languages.js"></script>
 </body>
 </html>

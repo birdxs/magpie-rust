@@ -6,6 +6,7 @@ on:
     paths:
       - 'site/**'
       - 'assets/**'
+      - 'docs/screenshots/app-*.png'
       - '.github/workflows/pages.yml'
 
 permissions:
@@ -25,7 +26,8 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site
-          cp site/index.html _site/
+          cp site/index.html site/languages.js _site/
+          cp docs/screenshots/app-dashboard*.png docs/screenshots/app-wizard-light.png _site/
           cp assets/social-preview.png assets/favicon.ico assets/logo-mark.svg \
             assets/logo-mark-180.png assets/logo-mark-192.png assets/logo-mark-512.png \
             assets/hero.svg assets/hero-dark.svg assets/demo.svg _site/
