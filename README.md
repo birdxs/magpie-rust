@@ -6,6 +6,8 @@
 
 [**v0.5.0 RC**](docs/releases/v0.5.0.md) · Messages → Chat bridge, tray controls and a read-only LAN companion. Offline mode keeps the interface only.
 
+The optional `/bridge/v1/messages` adapter maps Messages to Chat. It streams the first tool and buffers later parallel tools until finish. The Android debug APK opens the paired browser. Offline mode caches the interface only.
+
 ### Hover → Route → Guard.
 
 **A lightweight Magpie alternative. Keep your model list in sync and connect in one reversible step.**

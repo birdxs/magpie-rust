@@ -6,6 +6,8 @@
 
 [**v0.5.0 RC**](docs/releases/v0.5.0.md) · Messages → Chat 转换、托盘控制和只读局域网手机端。离线仅保留界面。
 
+可选的 `/bridge/v1/messages` 将 Messages 转为 Chat。首个工具实时输出，后续并行工具在收到结束原因后依次输出。Android 调试 APK 用于打开已配对的浏览器，离线仅缓存界面。
+
 ### 悬停 · 分流 · 护航。
 
 **轻量平替 Magpie。模型目录零漂移，一键接入，原样还原。**

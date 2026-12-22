@@ -159,11 +159,35 @@ pub async fn json_body(mut r: reqwest::Response) -> Option<Bytes> {
     )
 }
 
+struct Tool {
+    id: String,
+    name: String,
+    args: String,
+    // Chat may interleave tools. Messages requires sequential content blocks.
+    boundaries: Vec<usize>,
+}
+impl Tool {
+    fn start(&self, out: &mut String, index: usize) {
+        emit(
+            out,
+            json!({"type":"content_block_start","index":index,"content_block":{"type":"tool_use","id":self.id,"name":self.name,"input":{}}}),
+        );
+    }
+    fn delta(out: &mut String, index: usize, fragment: &str) {
+        emit(
+            out,
+            json!({"type":"content_block_delta","index":index,"delta":{"type":"input_json_delta","partial_json":fragment}}),
+        );
+    }
+}
+
 #[derive(Default)]
 struct Events {
     started: bool,
     text: bool,
-    args: Option<String>,
+    tools: std::collections::BTreeMap<usize, Tool>,
+    tool_bytes: usize,
+    fragments: usize,
     stop: Option<&'static str>,
     counts: Option<V>,
     done: bool,
@@ -222,7 +246,7 @@ impl Events {
         let c = &choices[0];
         let d = &c["delta"];
         if let Some(t) = d["content"].as_str().filter(|s| !s.is_empty()) {
-            if self.args.is_some() {
+            if !self.tools.is_empty() {
                 return None;
             }
             if !self.text {
@@ -237,48 +261,82 @@ impl Events {
                 json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":t}}),
             );
         }
-        if let Some(calls) = d["tool_calls"].as_array() {
-            if calls.len() != 1 || calls[0]["index"] != 0 {
-                return None;
-            }
-            let t = &calls[0];
-            let f = &t["function"];
-            let i = usize::from(self.text);
-            if self.args.is_none() {
-                if self.text {
-                    emit(&mut out, json!({"type":"content_block_stop","index":0}));
-                }
-                emit(
-                    &mut out,
-                    json!({"type":"content_block_start","index":i,"content_block":{"type":"tool_use","id":t["id"].as_str()?,"name":f["name"].as_str()?,"input":{}}}),
-                );
-                self.args = Some(String::new());
-            } else if !t["id"].is_null() || !f["name"].is_null() {
-                return None;
-            }
-            if let Some(a) = f["arguments"].as_str() {
-                let args = self.args.as_mut()?;
-                args.push_str(a);
-                if args.len() > 1048576 {
+        if !d["tool_calls"].is_null() {
+            for call in d["tool_calls"].as_array()? {
+                let index = usize::try_from(call["index"].as_u64()?).ok()?;
+                if index >= 128 {
                     return None;
                 }
-                emit(
-                    &mut out,
-                    json!({"type":"content_block_delta","index":i,"delta":{"type":"input_json_delta","partial_json":a}}),
-                );
+                let f = &call["function"];
+                if !self.tools.contains_key(&index) {
+                    let id = call["id"].as_str()?;
+                    let name = f["name"].as_str()?;
+                    if id.is_empty() || name.is_empty() || self.tools.values().any(|t| t.id == id) {
+                        return None;
+                    }
+                    self.tool_bytes += id.len() + name.len();
+                    if self.tool_bytes > 1048576 {
+                        return None;
+                    }
+                    let tool = Tool {
+                        id: id.into(),
+                        name: name.into(),
+                        args: String::new(),
+                        boundaries: vec![],
+                    };
+                    if self.tools.is_empty() && self.text {
+                        emit(&mut out, json!({"type":"content_block_stop","index":0}));
+                    }
+                    if index == 0 {
+                        tool.start(&mut out, usize::from(self.text));
+                    }
+                    self.tools.insert(index, tool);
+                } else if !call["id"].is_null() || !f["name"].is_null() {
+                    return None;
+                }
+                if !f["arguments"].is_null() {
+                    let part = f["arguments"].as_str()?;
+                    if part.is_empty() {
+                        continue;
+                    }
+                    self.tool_bytes += part.len();
+                    self.fragments += 1;
+                    if self.tool_bytes > 1048576 || self.fragments > 16384 {
+                        return None;
+                    }
+                    let tool = self.tools.get_mut(&index)?;
+                    tool.args.push_str(part);
+                    if index == 0 {
+                        Tool::delta(&mut out, usize::from(self.text), part);
+                    } else {
+                        tool.boundaries.push(tool.args.len());
+                    }
+                }
             }
         }
         if !c["finish_reason"].is_null() {
-            if let Some(a) = &self.args {
-                arguments(a)?;
-            } else if !self.text {
+            let tools = !self.tools.is_empty();
+            if !tools && !self.text {
                 return None;
             }
-            self.stop = Some(reason(&c["finish_reason"], self.args.is_some())?);
-            emit(
-                &mut out,
-                json!({"type":"content_block_stop","index":usize::from(self.text && self.args.is_some())}),
-            );
+            self.stop = Some(reason(&c["finish_reason"], tools)?);
+            if !tools {
+                emit(&mut out, json!({"type":"content_block_stop","index":0}));
+            }
+            for i in 0..self.tools.len() {
+                let tool = self.tools.get(&i)?;
+                arguments(&tool.args)?;
+                let index = i + usize::from(self.text);
+                if i != 0 {
+                    tool.start(&mut out, index);
+                    let mut start = 0;
+                    for &end in &tool.boundaries {
+                        Tool::delta(&mut out, index, &tool.args[start..end]);
+                        start = end;
+                    }
+                }
+                emit(&mut out, json!({"type":"content_block_stop","index":index}));
+            }
         }
         Some(out)
     }
@@ -286,18 +344,17 @@ impl Events {
 pub fn stream(
     input: impl Stream<Item = io::Result<Chunk>> + Send,
 ) -> impl Stream<Item = io::Result<Chunk>> + Send {
-    async_stream::try_stream! {
-        pin_mut!(input);let mut state=Events::default();
-        while let Some(chunk)=input.next().await{
-            let mut chunk=chunk?;
-            let Some(out)=state.push(&chunk.bytes) else{
-                yield Chunk::from(Bytes::from_static(b"event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"api_error\",\"message\":\"Invalid upstream stream\"}}\n\n"));
-                Err(io::Error::other("invalid chat event"))?;unreachable!()
-            };
-            chunk.bytes=out.into();yield chunk;
-            if state.done{return}
+    async_stream::stream! {
+        pin_mut!(input);
+        let mut state = Events::default();
+        while let Some(Ok(mut chunk)) = input.next().await {
+            let Some(out) = state.push(&chunk.bytes) else { break };
+            chunk.bytes = out.into();
+            yield Ok(chunk);
+            if state.done { return }
         }
-        Err(io::Error::other("missing chat terminator"))?;
+        yield Ok(Chunk::from(Bytes::from_static(b"event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"api_error\",\"message\":\"Invalid or interrupted upstream stream\"}}\n\n")));
+        yield Err(io::Error::other("incomplete chat stream"));
     }
 }
 
@@ -313,5 +370,46 @@ mod tests {
         assert!(answer(json!({"choices":[]})).is_none());
         let v = json!({"model":"m","max_tokens":1,"messages":[{"role":"user","content":[{"type":"image"}]}]});
         assert!(request(&v.to_string().into()).is_none());
+    }
+
+    #[tokio::test]
+    async fn errors_and_truncation_cannot_emit_success() {
+        let start=Bytes::from_static(br#"data: {"id":"i","model":"m","choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}"#);
+        for suffix in [
+            vec![],
+            vec![Err(io::Error::other("disconnect"))],
+            vec![Ok(Chunk::from(Bytes::from_static(
+                br#"data: {"error":{"message":"private"}}"#,
+            )))],
+        ] {
+            let chunks = std::iter::once(Ok(Chunk::from(start.clone()))).chain(suffix);
+            let result = stream(futures_util::stream::iter(chunks))
+                .collect::<Vec<_>>()
+                .await;
+            assert!(result.last().unwrap().is_err());
+            let body: String = result
+                .iter()
+                .flatten()
+                .map(|c| std::str::from_utf8(&c.bytes).unwrap())
+                .collect();
+            assert!(body.contains("event: error"));
+            assert!(!body.contains("message_stop") && !body.contains("private"));
+        }
+    }
+
+    #[test]
+    fn finish_requires_valid_arguments_for_every_tool() {
+        for (finish, expected) in [("stop", "end_turn"), ("length", "max_tokens")] {
+            let mut e = Events::default();
+            let data = json!({"id":"i","model":"m","choices":[{"delta":{"content":"hello"},"finish_reason":finish}]});
+            e.push(format!("data: {data}").as_bytes()).unwrap();
+            assert!(e.push(b"data: [DONE]").unwrap().contains(expected));
+        }
+        let mut e = Events::default();
+        let data = json!({"id":"i","model":"m","choices":[{"delta":{"tool_calls":[
+            {"index":0,"id":"a","function":{"name":"get","arguments":"{}"}},
+            {"index":1,"id":"b","function":{"name":"get","arguments":"{"}}
+        ]},"finish_reason":"tool_calls"}]});
+        assert!(e.push(format!("data: {data}").as_bytes()).is_none());
     }
 }
