@@ -1152,20 +1152,20 @@ for (const [lang, extra] of Object.entries(onboardingStrings)) {
   if (translations[lang]) Object.assign(translations[lang], extra);
 }
 
-const RELEASE_TAG_URL = "https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1";
+const RELEASE_TAG_URL = "https://github.com/wnzai/kestrel/releases/tag/v0.5.1";
 const OS_ASSETS = {
   mac: {
-    url: "https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg",
+    url: "https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg",
     labelKey: "osDownloadMac",
     metaKey: "osMetaMac"
   },
   win: {
-    url: "https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi",
+    url: "https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi",
     labelKey: "osDownloadWin",
     metaKey: "osMetaWin"
   },
   linux: {
-    url: "https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage",
+    url: "https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage",
     labelKey: "osDownloadLinux",
     metaKey: "osMetaLinux"
   }
@@ -1449,7 +1449,7 @@ document.getElementById("demo-recover")?.addEventListener("click", () => {
 
 const copyButton = document.querySelector("#copy");
 copyButton?.addEventListener("click", async () => {
-  const command = "curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/v0.5.1/scripts/install.sh | sh -s -- v0.5.1";
+  const command = "curl -fsSL https://raw.githubusercontent.com/wnzai/kestrel/v0.5.1/scripts/install.sh | sh -s -- v0.5.1";
   try {
     await navigator.clipboard.writeText(command);
     copyButton.firstChild.textContent = "✓ ";

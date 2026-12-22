@@ -8,9 +8,9 @@
 
 Eine schlanke lokale Alternative zu [Magpie](https://github.com/yetone/magpie), die Modell-IDs unverändert weiterleitet, ohne einen zweiten Modellkatalog zu pflegen.
 
-[Mac (.dmg)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg) · [Windows (.msi)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi) · [Linux (.AppImage)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage) · [Hinweise zu v0.5.1](docs/releases/v0.5.1.md) · [Pause-Demo (simuliert)](https://wunianze666-netizen.github.io/kestrel/?lang=de#live-demo)
+[Mac (.dmg)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg) · [Windows (.msi)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi) · [Linux (.AppImage)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage) · [Hinweise zu v0.5.1](docs/releases/v0.5.1.md) · [Pause-Demo (simuliert)](https://wnzai.github.io/kestrel/?lang=de#live-demo)
 
-[![Release v0.5.1](https://img.shields.io/badge/release-v0.5.1-0969da)](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1) [![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-57606a)](LICENSE)
+[![Release v0.5.1](https://img.shields.io/badge/release-v0.5.1-0969da)](https://github.com/wnzai/kestrel/releases/tag/v0.5.1) [![CI](https://github.com/wnzai/kestrel/actions/workflows/ci.yml/badge.svg)](https://github.com/wnzai/kestrel/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-57606a)](LICENSE)
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · **Deutsch** · [Français](README.fr.md)
 
@@ -32,21 +32,21 @@ Für Entwickler, die **Claude Code**, **Codex** und **OpenCode** gegen eigene AP
 
 ### Kürzester Weg zum Ausprobieren
 
-1. **Desktop-App (v0.5.1):** Lade [macOS arm64 (.dmg)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg), [Windows x64 (.msi)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi) oder [Linux x64 (.AppImage)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage) herunter (unsignierte Installer; prüfe `SHA256SUMS.txt` unter [Releases](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1)). Öffne Kestrel Desktop, prüfe `Running on 127.0.0.1:8787` und klicke **Connect** für Claude Code, Codex oder OpenCode (**Disconnect** stellt den Originalzustand wieder her).
+1. **Desktop-App (v0.5.1):** Lade [macOS arm64 (.dmg)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg), [Windows x64 (.msi)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi) oder [Linux x64 (.AppImage)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage) herunter (unsignierte Installer; prüfe `SHA256SUMS.txt` unter [Releases](https://github.com/wnzai/kestrel/releases/tag/v0.5.1)). Öffne Kestrel Desktop, prüfe `Running on 127.0.0.1:8787` und klicke **Connect** für Claude Code, Codex oder OpenCode (**Disconnect** stellt den Originalzustand wieder her).
 2. **CLI (macOS arm64 / Linux x86_64):**
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/v0.5.1/scripts/install.sh | sh -s -- v0.5.1
+   curl -fsSL https://raw.githubusercontent.com/wnzai/kestrel/v0.5.1/scripts/install.sh | sh -s -- v0.5.1
    kestrel init --upstream http://127.0.0.1:8080 && kestrel up
    kestrel connect codex && kestrel doctor   # rückgängig: kestrel disconnect codex && kestrel down
    ```
    *(Bei eigenem Codex-Anbieter `codex --profile kestrel` zusammen mit `OPENAI_API_KEY` nutzen.)*
 3. **Ein Satz für die Einrichtung per KI-Agent:**
-   > Installiere Kestrel von github.com/wunianze666-netizen/kestrel, prüfe die Prüfsumme, frage nach Upstream und Client, führe init und up aus, verbinde den geschlossenen Client und prüfe healthz und status ohne kostenpflichtige Aufrufe.
+   > Installiere Kestrel von github.com/wnzai/kestrel, prüfe die Prüfsumme, frage nach Upstream und Client, führe init und up aus, verbinde den geschlossenen Client und prüfe healthz und status ohne kostenpflichtige Aufrufe.
 
 > [!NOTE]
-> **Simulierte Pause-Demo vs. echte Anfragen:** Die [interaktive Pause-/Fortsetzen-Demo auf der Website](https://wunianze666-netizen.github.io/kestrel/?lang=de#live-demo) (ebenso die Mock-Statusdaten im Screenshot oben) läuft rein simuliert — es besteht keine Verbindung zu deinem Rechner und es wird kein Netzwerkverkehr ausgelöst. Sobald `kestrel` lokal auf `127.0.0.1:8787` läuft, werden **erlaubte Anfragen** mit dem API-Schlüssel deines Clients (`x-api-key` oder `Authorization`) an dein konfiguriertes Ziel weitergeleitet, während **Anfragen über Limit, Duplikate oder bei aktiver Pause** lokal ohne Upstream-Aufruf abgewiesen werden.
+> **Simulierte Pause-Demo vs. echte Anfragen:** Die [interaktive Pause-/Fortsetzen-Demo auf der Website](https://wnzai.github.io/kestrel/?lang=de#live-demo) (ebenso die Mock-Statusdaten im Screenshot oben) läuft rein simuliert — es besteht keine Verbindung zu deinem Rechner und es wird kein Netzwerkverkehr ausgelöst. Sobald `kestrel` lokal auf `127.0.0.1:8787` läuft, werden **erlaubte Anfragen** mit dem API-Schlüssel deines Clients (`x-api-key` oder `Authorization`) an dein konfiguriertes Ziel weitergeleitet, während **Anfragen über Limit, Duplikate oder bei aktiver Pause** lokal ohne Upstream-Aufruf abgewiesen werden.
 
-[Website](https://wunianze666-netizen.github.io/kestrel/?lang=de) · [Schnellstart](#start) · [Kestrel Desktop](#desktop) · [Fehlerbehebung](#help) · [Messwerte](#performance) · [Versionen](https://github.com/wunianze666-netizen/kestrel/releases) · [Diskussionen](https://github.com/wunianze666-netizen/kestrel/discussions) · [Änderungsprotokoll](CHANGELOG.md) · [Mitwirken](CONTRIBUTING.md) · [Sicherheit](SECURITY.md)
+[Website](https://wnzai.github.io/kestrel/?lang=de) · [Schnellstart](#start) · [Kestrel Desktop](#desktop) · [Fehlerbehebung](#help) · [Messwerte](#performance) · [Versionen](https://github.com/wnzai/kestrel/releases) · [Diskussionen](https://github.com/wnzai/kestrel/discussions) · [Änderungsprotokoll](CHANGELOG.md) · [Mitwirken](CONTRIBUTING.md) · [Sicherheit](SECURITY.md)
 
 ## Warum weniger Funktionen als bei [Magpie](https://github.com/yetone/magpie)?
 
@@ -91,7 +91,7 @@ Wechsel in Reihenfolge nur bei Verbindungsfehler, Zeitüberschreitung, HTTP 429/
 Linux x86_64 · macOS arm64 — Das Skript prüft die neueste Version anhand von .sha256 und installiert sie in ~/.local/bin.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/wnzai/kestrel/main/scripts/install.sh | sh
 kestrel --version
 ```
 
@@ -99,7 +99,7 @@ Füge bei Bedarf `~/.local/bin` mit der angezeigten Zeile `export PATH=...` hinz
 
 Windows x86_64 — Lade ZIP und .sha256 herunter und prüfe die Datei mit Get-FileHash. [Bereitstellung](docs/deployment.md#install-a-github-release)
 
-Mit stabilem Rust und Cargo aus dem Quellcode bauen — `cargo install --locked --git https://github.com/wunianze666-netizen/kestrel`
+Mit stabilem Rust und Cargo aus dem Quellcode bauen — `cargo install --locked --git https://github.com/wnzai/kestrel`
 
 ### 2. Einrichten und starten
 
@@ -194,7 +194,7 @@ Wähle mit `kestrel init --model <name>` ein am Ziel verfügbares Modell für Co
 Compose bindet nur an die Loopback-Adresse des Hosts (127.0.0.1:8787). Wähle ein vom Container erreichbares Ziel. Richte vor externem Zugriff Authentifizierung und TLS ein.
 
 ```sh
-git clone https://github.com/wunianze666-netizen/kestrel.git && cd kestrel
+git clone https://github.com/wnzai/kestrel.git && cd kestrel
 KESTREL_UPSTREAM=https://api.anthropic.com docker compose up --build
 curl --fail http://127.0.0.1:8787/healthz
 ```
@@ -212,7 +212,7 @@ curl --fail http://127.0.0.1:8787/healthz
   <img src="docs/screenshots/app-dashboard-light.png" alt="Kestrel Desktop · Übersicht" width="900" />
 </picture>
 
-[Kestrel Desktop v0.5.1](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+[Kestrel Desktop v0.5.1](https://github.com/wnzai/kestrel/releases/tag/v0.5.1) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
 
 Die Installationspakete sind nicht signiert. macOS Gatekeeper und Windows SmartScreen können Warnungen anzeigen.
 

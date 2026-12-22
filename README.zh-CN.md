@@ -8,9 +8,9 @@
 
 [Magpie](https://github.com/yetone/magpie) 的轻量本机替代方案：原样转发上游模型 ID，无需额外维护第二份模型目录。
 
-[下载 Mac (.dmg)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg) · [Windows (.msi)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi) · [Linux (.AppImage)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage) · [v0.5.1 发布说明](docs/releases/v0.5.1.md) · [在线暂停模拟](https://wunianze666-netizen.github.io/kestrel/?lang=zh-CN#live-demo)
+[下载 Mac (.dmg)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg) · [Windows (.msi)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi) · [Linux (.AppImage)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage) · [v0.5.1 发布说明](docs/releases/v0.5.1.md) · [在线暂停模拟](https://wnzai.github.io/kestrel/?lang=zh-CN#live-demo)
 
-[![Release v0.5.1](https://img.shields.io/badge/release-v0.5.1-0969da)](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1) [![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-57606a)](LICENSE)
+[![Release v0.5.1](https://img.shields.io/badge/release-v0.5.1-0969da)](https://github.com/wnzai/kestrel/releases/tag/v0.5.1) [![CI](https://github.com/wnzai/kestrel/actions/workflows/ci.yml/badge.svg)](https://github.com/wnzai/kestrel/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-57606a)](LICENSE)
 
 [English](README.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
@@ -32,21 +32,21 @@
 
 ### 最短试用路径
 
-1. **桌面 App（v0.5.1）：** 下载 [macOS arm64 (.dmg)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg)、[Windows x64 (.msi)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi) 或 [Linux x64 (.AppImage)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage)（安装包未签名，请在 [Releases](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1) 核对 `SHA256SUMS.txt`）。打开后确认顶部显示 `运行中: 127.0.0.1:8787`，直接点击 **接入** Claude Code / Codex / OpenCode（随时点 **断开** 还原）。
+1. **桌面 App（v0.5.1）：** 下载 [macOS arm64 (.dmg)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg)、[Windows x64 (.msi)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi) 或 [Linux x64 (.AppImage)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage)（安装包未签名，请在 [Releases](https://github.com/wnzai/kestrel/releases/tag/v0.5.1) 核对 `SHA256SUMS.txt`）。打开后确认顶部显示 `运行中: 127.0.0.1:8787`，直接点击 **接入** Claude Code / Codex / OpenCode（随时点 **断开** 还原）。
 2. **命令行 CLI（macOS arm64 / Linux x86_64）：**
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/v0.5.1/scripts/install.sh | sh -s -- v0.5.1
+   curl -fsSL https://raw.githubusercontent.com/wnzai/kestrel/v0.5.1/scripts/install.sh | sh -s -- v0.5.1
    kestrel init --upstream http://127.0.0.1:8080 && kestrel up
    kestrel connect codex && kestrel doctor   # 可撤销：kestrel disconnect codex && kestrel down
    ```
    *（若 Codex 已有自定义上游，请配合 `OPENAI_API_KEY` 使用 `codex --profile kestrel`。）*
 3. **一句话让 AI 助手完成安装：**
-   > 请从 github.com/wunianze666-netizen/kestrel 安装 Kestrel，核对发布校验和，询问我的上游和客户端，执行 init 和 up，接入已关闭的客户端，再用 healthz 和 status 验证，勿调用付费 API。
+   > 请从 github.com/wnzai/kestrel 安装 Kestrel，核对发布校验和，询问我的上游和客户端，执行 init 和 up，接入已关闭的客户端，再用 healthz 和 status 验证，勿调用付费 API。
 
 > [!NOTE]
-> **区分暂停模拟与真实请求：** [官网交互式暂停/恢复演示](https://wunianze666-netizen.github.io/kestrel/?lang=zh-CN#live-demo)（以及上方桌面截图中的 mock 状态数据）均为纯前端/本机模拟，不会连接你的电脑，也不会发出任何网络请求。当你在本机 `127.0.0.1:8787` 运行 `kestrel` 后，**放行的真实请求**会携带客户端自身的 API key（`x-api-key` 或 `Authorization`）转发至你配置的上游；**超预算、重复或暂停期间的请求**会在本机直接拒绝，不会触达上游。
+> **区分暂停模拟与真实请求：** [官网交互式暂停/恢复演示](https://wnzai.github.io/kestrel/?lang=zh-CN#live-demo)（以及上方桌面截图中的 mock 状态数据）均为纯前端/本机模拟，不会连接你的电脑，也不会发出任何网络请求。当你在本机 `127.0.0.1:8787` 运行 `kestrel` 后，**放行的真实请求**会携带客户端自身的 API key（`x-api-key` 或 `Authorization`）转发至你配置的上游；**超预算、重复或暂停期间的请求**会在本机直接拒绝，不会触达上游。
 
-[官网](https://wunianze666-netizen.github.io/kestrel/?lang=zh-CN) · [快速开始](#start) · [桌面 App](#桌面-app) · [故障排查](#help) · [网关开销](#performance) · [Releases](https://github.com/wunianze666-netizen/kestrel/releases) · [讨论](https://github.com/wunianze666-netizen/kestrel/discussions) · [更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [安全政策](SECURITY.md)
+[官网](https://wnzai.github.io/kestrel/?lang=zh-CN) · [快速开始](#start) · [桌面 App](#桌面-app) · [故障排查](#help) · [网关开销](#performance) · [Releases](https://github.com/wnzai/kestrel/releases) · [讨论](https://github.com/wnzai/kestrel/discussions) · [更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [安全政策](SECURITY.md)
 
 ## 为什么比 [Magpie](https://github.com/yetone/magpie) 做得更少？
 
@@ -87,17 +87,17 @@ kestrel serve --anthropic-upstream http://127.0.0.1:8081 --openai-upstream http:
 需要 Rust 工具链（edition 2024）和 Cargo。
 
 ```sh
-git clone https://github.com/wunianze666-netizen/kestrel.git && cd kestrel
+git clone https://github.com/wnzai/kestrel.git && cd kestrel
 cargo build --release --locked
 ```
 
 也可以直接用 `cargo install --path . --locked`，把二进制装到 `~/.cargo/bin`。
 
-Linux x86_64 和 macOS arm64 可以安装 [GitHub Release](https://github.com/wunianze666-netizen/kestrel/releases) 预编译版本，脚本会校验 `.sha256` 后装到 `~/.local/bin`：
+Linux x86_64 和 macOS arm64 可以安装 [GitHub Release](https://github.com/wnzai/kestrel/releases) 预编译版本，脚本会校验 `.sha256` 后装到 `~/.local/bin`：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh             # 最新版本
-curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/v0.5.1/scripts/install.sh | sh -s -- v0.5.1  # 指定版本
+curl -fsSL https://raw.githubusercontent.com/wnzai/kestrel/main/scripts/install.sh | sh             # 最新版本
+curl -fsSL https://raw.githubusercontent.com/wnzai/kestrel/v0.5.1/scripts/install.sh | sh -s -- v0.5.1  # 指定版本
 ```
 
 如果提示 `~/.local/bin` 不在 `PATH` 中，按提示执行那行 `export PATH=...`。
@@ -120,7 +120,7 @@ Kestrel 桌面版（`app/`，Tauri 2）包装同一个 `kestrel` 二进制：一
   <img src="docs/screenshots/app-dashboard-zh-light.png" alt="Kestrel 桌面版面板：上游可连接、p50 和 p99 延迟、三个任务预算进度条（其中一个已用满），以及请求列表，两条被拦下的请求标红并显示原因。" width="900" />
 </picture>
 
-[Kestrel Desktop v0.5.1](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+[Kestrel Desktop v0.5.1](https://github.com/wnzai/kestrel/releases/tag/v0.5.1) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
 
 安装包未签名，macOS Gatekeeper 和 Windows SmartScreen 可能会显示警告。本地构建：
 

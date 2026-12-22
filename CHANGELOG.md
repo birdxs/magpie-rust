@@ -120,12 +120,12 @@ All notable changes to Kestrel are recorded here. The format follows
 - CLI archives for three platforms, checksums, shell installer, Docker
   Compose, deployment documentation and a static website.
 
-[Unreleased]: https://github.com/wunianze666-netizen/kestrel/compare/v0.5.1...HEAD
-[0.5.1]: https://github.com/wunianze666-netizen/kestrel/compare/v0.5.0...v0.5.1
-[0.5.0]: https://github.com/wunianze666-netizen/kestrel/compare/v0.4.1...v0.5.0
-[0.4.1]: https://github.com/wunianze666-netizen/kestrel/compare/v0.4.0...v0.4.1
-[0.4.0]: https://github.com/wunianze666-netizen/kestrel/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/wunianze666-netizen/kestrel/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/wunianze666-netizen/kestrel/compare/v0.1.1...v0.2.0
-[0.1.1]: https://github.com/wunianze666-netizen/kestrel/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.1.0
+[Unreleased]: https://github.com/wnzai/kestrel/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/wnzai/kestrel/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/wnzai/kestrel/compare/v0.4.1...v0.5.0
+[0.4.1]: https://github.com/wnzai/kestrel/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/wnzai/kestrel/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/wnzai/kestrel/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/wnzai/kestrel/compare/v0.1.1...v0.2.0
+[0.1.1]: https://github.com/wnzai/kestrel/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/wnzai/kestrel/releases/tag/v0.1.0

@@ -29,7 +29,7 @@ download() {
         --proto '=https' --proto-redir '=https' "$@"
 }
 
-releases=https://github.com/wunianze666-netizen/kestrel/releases
+releases=https://github.com/wnzai/kestrel/releases
 if [ "$#" -eq 1 ]; then
     tag=$1
 else

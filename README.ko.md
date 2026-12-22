@@ -8,9 +8,9 @@
 
 [Magpie](https://github.com/yetone/magpie)의 가벼운 로컬 대안으로, 별도 모델 카탈로그를 유지하지 않고 업스트림 모델 ID를 그대로 전달합니다.
 
-[Mac (.dmg)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg) · [Windows (.msi)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi) · [Linux (.AppImage)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage) · [v0.5.1 릴리스 노트](docs/releases/v0.5.1.md) · [일시정지 데모(시뮬레이션)](https://wunianze666-netizen.github.io/kestrel/?lang=ko#live-demo)
+[Mac (.dmg)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg) · [Windows (.msi)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi) · [Linux (.AppImage)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage) · [v0.5.1 릴리스 노트](docs/releases/v0.5.1.md) · [일시정지 데모(시뮬레이션)](https://wnzai.github.io/kestrel/?lang=ko#live-demo)
 
-[![Release v0.5.1](https://img.shields.io/badge/release-v0.5.1-0969da)](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1) [![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-57606a)](LICENSE)
+[![Release v0.5.1](https://img.shields.io/badge/release-v0.5.1-0969da)](https://github.com/wnzai/kestrel/releases/tag/v0.5.1) [![CI](https://github.com/wnzai/kestrel/actions/workflows/ci.yml/badge.svg)](https://github.com/wnzai/kestrel/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-57606a)](LICENSE)
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · **한국어** · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
@@ -32,21 +32,21 @@
 
 ### 가장 빠른 체험 경로
 
-1. **데스크톱 앱(v0.5.1):** [macOS arm64 (.dmg)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg), [Windows x64 (.msi)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi), [Linux x64 (.AppImage)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage)를 내려받으세요(미서명 설치 파일이므로 [Releases](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1)의 `SHA256SUMS.txt`를 검증하세요). 앱에서 `Running on 127.0.0.1:8787`을 확인한 뒤 Claude Code, Codex, OpenCode의 **Connect**를 누르세요(**Disconnect**로 언제든 복원).
+1. **데스크톱 앱(v0.5.1):** [macOS arm64 (.dmg)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg), [Windows x64 (.msi)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi), [Linux x64 (.AppImage)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage)를 내려받으세요(미서명 설치 파일이므로 [Releases](https://github.com/wnzai/kestrel/releases/tag/v0.5.1)의 `SHA256SUMS.txt`를 검증하세요). 앱에서 `Running on 127.0.0.1:8787`을 확인한 뒤 Claude Code, Codex, OpenCode의 **Connect**를 누르세요(**Disconnect**로 언제든 복원).
 2. **CLI(macOS arm64 / Linux x86_64):**
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/v0.5.1/scripts/install.sh | sh -s -- v0.5.1
+   curl -fsSL https://raw.githubusercontent.com/wnzai/kestrel/v0.5.1/scripts/install.sh | sh -s -- v0.5.1
    kestrel init --upstream http://127.0.0.1:8080 && kestrel up
    kestrel connect codex && kestrel doctor   # 복원: kestrel disconnect codex && kestrel down
    ```
    *(Codex에 이미 사용자 지정 공급자가 있으면 `OPENAI_API_KEY`와 함께 `codex --profile kestrel`을 사용하세요.)*
 3. **AI 에이전트에게 한 문장으로 설치 요청:**
-   > github.com/wunianze666-netizen/kestrel 에서 Kestrel을 설치하고 체크섬을 대조한 뒤 내 업스트림과 클라이언트를 물어보고 init과 up을 실행하고 종료된 클라이언트를 연결한 후 유료 API 없이 healthz와 status로 확인해 줘.
+   > github.com/wnzai/kestrel 에서 Kestrel을 설치하고 체크섬을 대조한 뒤 내 업스트림과 클라이언트를 물어보고 init과 up을 실행하고 종료된 클라이언트를 연결한 후 유료 API 없이 healthz와 status로 확인해 줘.
 
 > [!NOTE]
-> **일시정지 시뮬레이션과 실제 요청 구분:** [웹사이트의 일시정지/재개 인터랙티브 데모](https://wunianze666-netizen.github.io/kestrel/?lang=ko#live-demo)(및 위 데스크톱 스크린샷의 mock 상태 데이터)는 순수 시뮬레이션으로, 내 컴퓨터에 연결하거나 외부 요청을 보내지 않습니다. 로컬 `127.0.0.1:8787`에서 `kestrel`을 실행하면 **허용된 실제 요청**은 클라이언트의 API 키(`x-api-key` 또는 `Authorization`) 그대로 설정한 업스트림에 전달되고, **예산 초과·중복·일시정지 중 요청**은 업스트림을 호출하지 않고 로컬에서 거부됩니다.
+> **일시정지 시뮬레이션과 실제 요청 구분:** [웹사이트의 일시정지/재개 인터랙티브 데모](https://wnzai.github.io/kestrel/?lang=ko#live-demo)(및 위 데스크톱 스크린샷의 mock 상태 데이터)는 순수 시뮬레이션으로, 내 컴퓨터에 연결하거나 외부 요청을 보내지 않습니다. 로컬 `127.0.0.1:8787`에서 `kestrel`을 실행하면 **허용된 실제 요청**은 클라이언트의 API 키(`x-api-key` 또는 `Authorization`) 그대로 설정한 업스트림에 전달되고, **예산 초과·중복·일시정지 중 요청**은 업스트림을 호출하지 않고 로컬에서 거부됩니다.
 
-[웹사이트](https://wunianze666-netizen.github.io/kestrel/?lang=ko) · [빠른 시작](#start) · [Kestrel Desktop](#desktop) · [문제 해결](#help) · [성능 측정](#performance) · [릴리스](https://github.com/wunianze666-netizen/kestrel/releases) · [토론](https://github.com/wunianze666-netizen/kestrel/discussions) · [변경 이력](CHANGELOG.md) · [기여 안내](CONTRIBUTING.md) · [보안 정책](SECURITY.md)
+[웹사이트](https://wnzai.github.io/kestrel/?lang=ko) · [빠른 시작](#start) · [Kestrel Desktop](#desktop) · [문제 해결](#help) · [성능 측정](#performance) · [릴리스](https://github.com/wnzai/kestrel/releases) · [토론](https://github.com/wnzai/kestrel/discussions) · [변경 이력](CHANGELOG.md) · [기여 안내](CONTRIBUTING.md) · [보안 정책](SECURITY.md)
 
 ## [Magpie](https://github.com/yetone/magpie)보다 범위를 좁힌 이유
 
@@ -91,7 +91,7 @@ kestrel serve --anthropic-upstream http://127.0.0.1:8081 --openai-upstream http:
 Linux x86_64 · macOS arm64 — 최신 릴리스를 .sha256으로 검증하고 ~/.local/bin에 설치합니다.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/wnzai/kestrel/main/scripts/install.sh | sh
 kestrel --version
 ```
 
@@ -99,7 +99,7 @@ kestrel --version
 
 Windows x86_64 — ZIP과 .sha256을 내려받아 Get-FileHash로 검증하세요. [배포 안내](docs/deployment.md#install-a-github-release)
 
-안정 버전 Rust와 Cargo로 소스 빌드 — `cargo install --locked --git https://github.com/wunianze666-netizen/kestrel`
+안정 버전 Rust와 Cargo로 소스 빌드 — `cargo install --locked --git https://github.com/wnzai/kestrel`
 
 ### 2. 설정 및 시작
 
@@ -194,7 +194,7 @@ Codex와 OpenCode에는 `kestrel init --model <name>`으로 업스트림이 지�
 Compose는 호스트 루프백(127.0.0.1:8787)에만 포트를 엽니다. 컨테이너에서 연결 가능한 업스트림을 지정하세요. 외부 공개 전에는 인증과 TLS를 추가하세요.
 
 ```sh
-git clone https://github.com/wunianze666-netizen/kestrel.git && cd kestrel
+git clone https://github.com/wnzai/kestrel.git && cd kestrel
 KESTREL_UPSTREAM=https://api.anthropic.com docker compose up --build
 curl --fail http://127.0.0.1:8787/healthz
 ```
@@ -212,7 +212,7 @@ curl --fail http://127.0.0.1:8787/healthz
   <img src="docs/screenshots/app-dashboard-light.png" alt="Kestrel Desktop · 대시보드" width="900" />
 </picture>
 
-[Kestrel Desktop v0.5.1](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+[Kestrel Desktop v0.5.1](https://github.com/wnzai/kestrel/releases/tag/v0.5.1) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
 
 설치 파일에 서명이 없어 macOS Gatekeeper와 Windows SmartScreen에서 경고가 표시될 수 있습니다.
 

@@ -8,9 +8,9 @@
 
 [Magpie](https://github.com/yetone/magpie) の軽量なローカル代替として、モデル一覧を別管理せず上流のモデル ID をそのまま転送します。
 
-[Mac (.dmg)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg) · [Windows (.msi)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi) · [Linux (.AppImage)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage) · [v0.5.1 リリースノート](docs/releases/v0.5.1.md) · [一時停止デモ（シミュレーション）](https://wunianze666-netizen.github.io/kestrel/?lang=ja#live-demo)
+[Mac (.dmg)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg) · [Windows (.msi)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi) · [Linux (.AppImage)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage) · [v0.5.1 リリースノート](docs/releases/v0.5.1.md) · [一時停止デモ（シミュレーション）](https://wnzai.github.io/kestrel/?lang=ja#live-demo)
 
-[![Release v0.5.1](https://img.shields.io/badge/release-v0.5.1-0969da)](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1) [![CI](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml/badge.svg)](https://github.com/wunianze666-netizen/kestrel/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-57606a)](LICENSE)
+[![Release v0.5.1](https://img.shields.io/badge/release-v0.5.1-0969da)](https://github.com/wnzai/kestrel/releases/tag/v0.5.1) [![CI](https://github.com/wnzai/kestrel/actions/workflows/ci.yml/badge.svg)](https://github.com/wnzai/kestrel/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-57606a)](LICENSE)
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **日本語** · [한국어](README.ko.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
@@ -32,21 +32,21 @@
 
 ### 最短で試す手順
 
-1. **デスクトップアプリ（v0.5.1）：** [macOS arm64 (.dmg)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg)・[Windows x64 (.msi)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi)・[Linux x64 (.AppImage)](https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage) をダウンロード（未署名のため [Releases](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1) の `SHA256SUMS.txt` を確認してください）。起動して `127.0.0.1:8787` 稼働を確認し、Claude Code・Codex・OpenCode の **接続** をクリック（いつでも **解除** で復元できます）。
+1. **デスクトップアプリ（v0.5.1）：** [macOS arm64 (.dmg)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg)・[Windows x64 (.msi)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi)・[Linux x64 (.AppImage)](https://github.com/wnzai/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage) をダウンロード（未署名のため [Releases](https://github.com/wnzai/kestrel/releases/tag/v0.5.1) の `SHA256SUMS.txt` を確認してください）。起動して `127.0.0.1:8787` 稼働を確認し、Claude Code・Codex・OpenCode の **接続** をクリック（いつでも **解除** で復元できます）。
 2. **CLI（macOS arm64 / Linux x86_64）：**
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/v0.5.1/scripts/install.sh | sh -s -- v0.5.1
+   curl -fsSL https://raw.githubusercontent.com/wnzai/kestrel/v0.5.1/scripts/install.sh | sh -s -- v0.5.1
    kestrel init --upstream http://127.0.0.1:8080 && kestrel up
    kestrel connect codex && kestrel doctor   # 復元: kestrel disconnect codex && kestrel down
    ```
    *（Codex に既存のカスタムプロバイダーがある場合は `OPENAI_API_KEY` と共に `codex --profile kestrel` を使用します。）*
 3. **AI エージェントに一文でセットアップを依頼：**
-   > github.com/wunianze666-netizen/kestrel から Kestrel を導入し、チェックサムを照合し、接続先とクライアントを私に確認して init と up を実行し、終了済みのクライアントを接続して、有料 API を使わず healthz と status で確認してください。
+   > github.com/wnzai/kestrel から Kestrel を導入し、チェックサムを照合し、接続先とクライアントを私に確認して init と up を実行し、終了済みのクライアントを接続して、有料 API を使わず healthz と status で確認してください。
 
 > [!NOTE]
-> **一時停止シミュレーションと実リクエストの違い：** [公式サイトの一時停止／再開デモ](https://wunianze666-netizen.github.io/kestrel/?lang=ja#live-demo)（および上記デスクトップ画像の mock 状態データ）は完全なシミュレーションであり、手元の端末へ接続したり外部通信を行ったりしません。ローカルの `127.0.0.1:8787` で `kestrel` を起動すると、**許可された実リクエスト**はクライアントの API キー（`x-api-key` または `Authorization`）のまま設定済み上流へ転送され、**上限超過・重複・一時停止中のリクエスト**は上流へ送らずローカルで拒否されます。
+> **一時停止シミュレーションと実リクエストの違い：** [公式サイトの一時停止／再開デモ](https://wnzai.github.io/kestrel/?lang=ja#live-demo)（および上記デスクトップ画像の mock 状態データ）は完全なシミュレーションであり、手元の端末へ接続したり外部通信を行ったりしません。ローカルの `127.0.0.1:8787` で `kestrel` を起動すると、**許可された実リクエスト**はクライアントの API キー（`x-api-key` または `Authorization`）のまま設定済み上流へ転送され、**上限超過・重複・一時停止中のリクエスト**は上流へ送らずローカルで拒否されます。
 
-[公式サイト](https://wunianze666-netizen.github.io/kestrel/?lang=ja) · [クイックスタート](#start) · [Kestrel Desktop](#desktop) · [トラブルシューティング](#help) · [実測結果](#performance) · [リリース](https://github.com/wunianze666-netizen/kestrel/releases) · [議論](https://github.com/wunianze666-netizen/kestrel/discussions) · [変更履歴](CHANGELOG.md) · [貢献ガイド](CONTRIBUTING.md) · [セキュリティ](SECURITY.md)
+[公式サイト](https://wnzai.github.io/kestrel/?lang=ja) · [クイックスタート](#start) · [Kestrel Desktop](#desktop) · [トラブルシューティング](#help) · [実測結果](#performance) · [リリース](https://github.com/wnzai/kestrel/releases) · [議論](https://github.com/wnzai/kestrel/discussions) · [変更履歴](CHANGELOG.md) · [貢献ガイド](CONTRIBUTING.md) · [セキュリティ](SECURITY.md)
 
 ## [Magpie](https://github.com/yetone/magpie) よりも機能を絞った理由
 
@@ -91,7 +91,7 @@ kestrel serve --anthropic-upstream http://127.0.0.1:8081 --openai-upstream http:
 Linux x86_64 · macOS arm64 — 最新リリースを .sha256 で検証して ~/.local/bin にインストールします。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/wnzai/kestrel/main/scripts/install.sh | sh
 kestrel --version
 ```
 
@@ -99,7 +99,7 @@ kestrel --version
 
 Windows x86_64 — ZIP と .sha256 をダウンロードし、Get-FileHash で検証します。 [デプロイ手順](docs/deployment.md#install-a-github-release)
 
-安定版 Rust と Cargo でソースからビルド — `cargo install --locked --git https://github.com/wunianze666-netizen/kestrel`
+安定版 Rust と Cargo でソースからビルド — `cargo install --locked --git https://github.com/wnzai/kestrel`
 
 ### 2. 設定と起動
 
@@ -194,7 +194,7 @@ Codex と OpenCode には転送先で使えるモデルを `kestrel init --model
 Compose はホストのループバック（127.0.0.1:8787）にのみ公開します。コンテナから届く転送先を指定し、外部公開前に認証と TLS を追加してください。
 
 ```sh
-git clone https://github.com/wunianze666-netizen/kestrel.git && cd kestrel
+git clone https://github.com/wnzai/kestrel.git && cd kestrel
 KESTREL_UPSTREAM=https://api.anthropic.com docker compose up --build
 curl --fail http://127.0.0.1:8787/healthz
 ```
@@ -212,7 +212,7 @@ curl --fail http://127.0.0.1:8787/healthz
   <img src="docs/screenshots/app-dashboard-light.png" alt="Kestrel Desktop · ダッシュボード" width="900" />
 </picture>
 
-[Kestrel Desktop v0.5.1](https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
+[Kestrel Desktop v0.5.1](https://github.com/wnzai/kestrel/releases/tag/v0.5.1) · macOS arm64 (`.dmg`) · Windows x64 (`.msi`, `.exe`) · Linux x64 (`.AppImage`, `.deb`)
 
 インストーラーは未署名のため、macOS Gatekeeper や Windows SmartScreen で警告が表示される場合があります。
 
