@@ -32,6 +32,6 @@ jobs:
       - run: bash mobile/android/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: kestrel-android-launcher
+          name: kestrel-android-companion
           path: mobile/android/kestrel-debug.apk
           if-no-files-found: error
