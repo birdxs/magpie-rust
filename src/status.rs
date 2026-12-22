@@ -119,7 +119,7 @@ impl Health {
                     "{}",
                     json!({
                         "event": "upstream_unreachable",
-                        "upstream": upstream.as_str(),
+                        "upstream": upstream.origin().ascii_serialization(),
                         "message": format!(
                             "cannot reach {} ({}). Check --upstream or the configured route.",
                             probe["target"].as_str().unwrap_or_default(),

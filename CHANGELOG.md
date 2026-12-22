@@ -5,6 +5,8 @@ All notable changes to Kestrel are recorded here. The format follows
 
 ## [Unreleased]
 
+- [v0.5.0 candidate](docs/releases/v0.5.0.md) adds an opt-in Messages to Chat adapter, desktop tray and paired read-only LAN dashboard. Dispatched writes now require shared idempotency for failover.
+
 ## [0.4.1] - 2026-12-22
 
 ### Fixed

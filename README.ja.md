@@ -4,6 +4,8 @@
 
 # Kestrel
 
+[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Messages → Chat 変換、トレイ操作、LAN 内の読み取り専用モバイル画面。オフラインでは画面のみ利用可能です。
+
 ### 見守る。振り分ける。守り抜く。
 
 **Magpie の軽量な代替。モデル一覧はそのまま、ワンクリックで接続も復元も。**
@@ -86,7 +88,7 @@ kestrel serve --anthropic-upstream http://127.0.0.1:8081 --openai-upstream http:
 | `--openai-upstream` | `KESTREL_OPENAI_UPSTREAM` | /v1/responses · /v1/chat/completions · /v1/models |
 | `--fallback` | `KESTREL_FALLBACK_UPSTREAMS` | URL,URL |
 
-接続失敗、タイムアウト、HTTP 429/502/503/504、明示的な枠の超過（402/422）の場合のみ順に切り替えます。配信開始後や空の HTTP 200 では切り替えません。タイムアウト時も元のサーバーで処理済みの可能性があります。 **信頼できる転送先のみ指定してください。各転送先に元の本文と Authorization または x-api-key が送られます。テレメトリはありません。**
+接続失敗、タイムアウト、HTTP 429/5xx、明示的な枠の超過（402/422）の場合のみ順に切り替えます。配信開始後や空の HTTP 200 では切り替えません。タイムアウト時も元のサーバーで処理済みの可能性があります。 **信頼できる転送先のみ指定してください。各転送先に元の本文と Authorization または x-api-key が送られます。テレメトリはありません。** POST 送信後の切替には --shared-idempotency と信頼済み接続先で共有する Idempotency-Key が必要です。
 
 `GET /kestrel/status` → `upstreams`, `current_upstream`, `failover_count`, `failovers` · [CLI / Desktop](docs/architecture.md)
 
@@ -316,7 +318,7 @@ cargo run --release --locked --example overhead -- target/release/kestrel
 ## プライバシーと制限
 
 - stderr の JSON ログ（request、response_usage）にクエリ、本文、プロンプト、モデル出力、認証情報、生のタスク ID は残しません。
-- 接続失敗、タイムアウト、HTTP 429/502/503/504、明示的な枠の超過（402/422）の場合のみ順に切り替えます。配信開始後や空の HTTP 200 では切り替えません。タイムアウト時も元のサーバーで処理済みの可能性があります。
+- 接続失敗、タイムアウト、HTTP 429/5xx、明示的な枠の超過（402/422）の場合のみ順に切り替えます。配信開始後や空の HTTP 200 では切り替えません。タイムアウト時も元のサーバーで処理済みの可能性があります。 POST 送信後の切替には --shared-idempotency と信頼済み接続先で共有する Idempotency-Key が必要です。
 - 使用量の解析対象は非圧縮 JSON の先頭 1 MiB までです。SSE は各イベント最大 1 MiB で、圧縮時は unsupported_sse_encoding を返します。
 - HTTP → `x-kestrel-estimate-bytes`, `x-kestrel-limit-bytes` · `X-Kestrel-Task-Id` → `x-kestrel-task-requests`, `x-kestrel-task-input-bytes`
 - HTTP 400 → `request_bytes_exceeded`, `task_requests_exceeded`, `task_input_bytes_exceeded`, `duplicate_request`, `duplicate_tracker_capacity`

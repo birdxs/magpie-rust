@@ -4,6 +4,8 @@
 
 # Kestrel
 
+[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Messages → Chat bridge, tray controls and a read-only LAN companion. Offline mode keeps the interface only.
+
 ### Hover → Route → Guard.
 
 **A lightweight Magpie alternative. Keep your model list in sync and connect in one reversible step.**
@@ -86,11 +88,11 @@ kestrel serve --anthropic-upstream http://127.0.0.1:8081 --openai-upstream http:
 | `--openai-upstream` | `KESTREL_OPENAI_UPSTREAM` | /v1/responses · /v1/chat/completions · /v1/models |
 | `--fallback` | `KESTREL_FALLBACK_UPSTREAMS` | URL,URL |
 
-Backups are tried in order only on connection failure, timeout, HTTP 429/502/503/504 or explicit quota exhaustion (402/422). Never after streaming starts or on an empty HTTP 200. A timeout can still mean the first server processed the request. **Only configure trusted destinations. Each attempted server receives the original body and Authorization or x-api-key. No telemetry.**
+Backups are tried in order only on connection failure, timeout, HTTP 429/5xx or explicit quota exhaustion (402/422). Never after streaming starts or on an empty HTTP 200. A timeout can still mean the first server processed the request. **Only configure trusted destinations. Each attempted server receives the original body and Authorization or x-api-key. No telemetry.** After dispatch, POST failover requires --shared-idempotency and an Idempotency-Key shared across trusted targets.
 
 `GET /kestrel/status` → `upstreams`, `current_upstream`, `failover_count`, `failovers` · [CLI / Desktop](docs/architecture.md)
 
-Two live Responses API calls returned OK. Direct and failover times below include provider latency. These are individual observations.
+Historical v0.4.x observations. Two live Responses API calls returned OK. Direct and failover times below include provider latency. These are individual observations.
 
 2026-12-22 · codex/gpt-6.2-sol · HTTP 200 × 2 · 1.71 s / 8.91 s · input 5507 + output 5 · HTTP 400 ≤ 3 ms · x-should-retry: false
 
@@ -258,7 +260,7 @@ Every message below is what Kestrel prints. Rejections reach the client as HTTP 
 
 ## Overhead
 
-Measured on an Apple M5 (10 cores), macOS 26.5, release build of this commit, against an in-process mock upstream that replies instantly. Each request carries a 4 KiB body with `x-api-key`. The streaming reply is 22 Anthropic-style SSE events, each sent as its own chunk. "Direct" is the same client hitting the mock without Kestrel. Medians of three runs:
+Measured on an Apple M5 (10 cores), macOS 26.5, historical v0.4.x release build, against an in-process mock upstream that replies instantly. Each request carries a 4 KiB body with `x-api-key`. The streaming reply is 22 Anthropic-style SSE events, each sent as its own chunk. "Direct" is the same client hitting the mock without Kestrel. Medians of three runs:
 
 | Scenario | p50 direct | p50 via Kestrel | p99 direct | p99 via Kestrel | Throughput direct | Throughput via Kestrel |
 | --- | --- | --- | --- | --- | --- | --- |

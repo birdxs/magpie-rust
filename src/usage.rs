@@ -98,7 +98,7 @@ impl Report {
         inspect_json: bool,
     ) -> Self {
         Self {
-            route: route.to_owned(),
+            route: crate::public_path(route).to_owned(),
             status,
             task,
             expected_bytes,

@@ -1087,6 +1087,7 @@ async fn routes_only_retry_real_pre_stream_failures() {
             &format!("{base}/oa"),
             "--anthropic-upstream",
             &format!("{base}/ant"),
+            "--shared-idempotency",
             "--fallback",
             &format!("{base}/backup,{base}/last"),
         ],
@@ -1130,6 +1131,23 @@ async fn routes_only_retry_real_pre_stream_failures() {
         .json()
         .await
         .unwrap();
+    assert_eq!(
+        http.post(gateway.url("/503"))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        503
+    );
+    assert_eq!(
+        http.post(gateway.url("/503"))
+            .header("idempotency-key", "unique")
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        200
+    );
     assert_eq!(state["failover_count"], 10);
     assert_eq!(state["failovers"][0]["reason"], "quota_exhausted");
     assert_eq!(state["upstreams"].as_array().unwrap().len(), 5);
@@ -1166,4 +1184,63 @@ fn reversible_client_overrides_protect_unrelated_changes() {
     }
     assert_eq!(std::fs::read_to_string(&p).unwrap(), raw);
     assert!(!home.join(".codex/config.toml").exists());
+}
+
+#[tokio::test]
+async fn bridge_maps_tools_usage_stream_and_errors() {
+    let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", server.local_addr().unwrap());
+    let app=Router::new().fallback(|r:Request|async move{
+    assert_eq!(r.uri().path(),"/oa/v1/chat/completions");
+    assert_eq!(r.headers()["authorization"],"Bearer test");
+    assert!(!r.headers().contains_key("x-api-key"));
+    let req:Value=serde_json::from_slice(&to_bytes(r.into_body(),10000).await.unwrap()).unwrap();
+    assert_eq!(req["tools"][0]["function"]["name"],"get");
+    assert_eq!(req["messages"][0]["role"],"system");
+    assert_eq!(req["messages"][2]["tool_calls"][0]["id"],"a");
+    assert_eq!(req["messages"][3]["role"],"tool");
+    if req["model"]=="error"{return (StatusCode::UNAUTHORIZED,"sensitive").into_response()}
+    if req["stream"]==true{
+        assert_eq!(req["stream_options"]["include_usage"],true);
+        let mut data=String::new();
+        for d in [json!({"content":"hi"}),json!({"tool_calls":[{"index":0,"id":"b","function":{"name":"get","arguments":"{"}}]}),json!({"tool_calls":[{"index":0,"function":{"arguments":"}"}}]})]{
+            data+=&format!("data: {}\n\n",json!({"id":"i","model":"m","choices":[{"delta":d}]}));
+        }
+        data+="data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2}}\n\ndata: [DONE]\n\n";
+        return ([(header::CONTENT_TYPE,"text/event-stream")],data).into_response()
+    }
+    Json(json!({"id":"i","model":"m","usage":{"prompt_tokens":3,"completion_tokens":2},"choices":[{"finish_reason":"tool_calls","message":{"tool_calls":[{"id":"b","function":{"name":"get","arguments":"{}"}}]}}]})).into_response()
+ });
+    let task = tokio::spawn(async move { axum::serve(server, app).await.unwrap() });
+    let gateway = Gateway::start_with(&base, &["--openai-upstream", &format!("{base}/oa")]).await;
+    for (model, stream) in [("m", false), ("m", true), ("error", false)] {
+        let response=client().post(gateway.url("/bridge/v1/messages")).header("x-api-key","test").json(&json!({
+    "system":"help","model":model,"stream":stream,"max_tokens":10,"tools":[{"name":"get","input_schema":{"type":"object"}}],
+    "messages":[{"role":"user","content":"hi"},{"role":"assistant","content":[{"type":"tool_use","id":"a","name":"get","input":{}}]},{"role":"user","content":[{"type":"tool_result","tool_use_id":"a","content":"ok"}]}]
+ })).send().await.unwrap();
+        if model == "error" {
+            assert_eq!(response.status(), 401);
+            let text = response.text().await.unwrap();
+            assert!(!text.contains("sensitive"));
+            assert!(text.contains("authentication_error"));
+        } else if stream {
+            let text = response.text().await.unwrap();
+            for key in [
+                "message_start",
+                "text_delta",
+                "input_json_delta",
+                "tool_use",
+                "output_tokens",
+                "message_stop",
+            ] {
+                assert!(text.contains(key), "{text}")
+            }
+        } else {
+            let v: Value = response.json().await.unwrap();
+            assert_eq!(v["usage"]["input_tokens"], 3);
+            assert_eq!(v["content"][0]["input"], json!({}));
+            assert_eq!(v["stop_reason"], "tool_use");
+        }
+    }
+    task.abort();
 }

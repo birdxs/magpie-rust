@@ -84,6 +84,64 @@ async fn gateway_status(gateway: tauri::State<'_, Gateway>) -> Result<Option<Val
 pub fn run() {
     tauri::Builder::default()
         .manage(Gateway::default())
+        .setup(|app| {
+            use tauri::{Manager, menu::MenuBuilder, tray::TrayIconBuilder};
+            let menu = MenuBuilder::new(app)
+                .text("show", "Status / 状态")
+                .text("routes", "Switch upstream… / 切换上游")
+                .separator()
+                .text("pause", "Pause gateway / 暂停")
+                .text("resume", "Start or resume / 启动或恢复")
+                .separator()
+                .text("quit", "Quit / 退出")
+                .build()?;
+            TrayIconBuilder::new()
+                .icon(app.default_window_icon().ok_or("missing icon")?.clone())
+                .tooltip("Kestrel")
+                .menu(&menu)
+                .on_menu_event(|app, event| {
+                    let id = event.id().as_ref();
+                    match id {
+                        "pause" | "resume" => {
+                            let app = app.clone();
+                            let resume = id == "resume";
+                            tauri::async_runtime::spawn_blocking(move || {
+                                let gateway = app.state::<Gateway>();
+                                if resume {
+                                    if let Ok(path) = config_path() {
+                                        gateway.start(&gateway::kestrel_binary(), &path);
+                                    }
+                                } else {
+                                    gateway.stop();
+                                }
+                            });
+                        }
+                        "quit" => app.exit(0),
+                        "show" | "routes" => {
+                            if let Some(w) = app.get_webview_window("main") {
+                                let _ = w.show();
+                                let _ = w.unminimize();
+                                let _ = w.set_focus();
+                                let _ = w.eval(if id == "routes" {
+                                    r#"document.querySelector('[data-tab="settings"]')?.click()"#
+                                } else {
+                                    r#"document.querySelector('[data-tab="dashboard"]')?.click()"#
+                                });
+                            }
+                        }
+                        _ => {}
+                    }
+                })
+                .build(app)?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && window.hide().is_ok()
+            {
+                api.prevent_close();
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             load_setup,
             save_setup,

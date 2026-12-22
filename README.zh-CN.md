@@ -4,6 +4,8 @@
 
 # Kestrel
 
+[**v0.5.0 RC**](docs/releases/v0.5.0.md) · Messages → Chat 转换、托盘控制和只读局域网手机端。离线仅保留界面。
+
 ### 悬停 · 分流 · 护航。
 
 **轻量平替 Magpie。模型目录零漂移，一键接入，原样还原。**
@@ -86,7 +88,7 @@ kestrel serve --anthropic-upstream http://127.0.0.1:8081 --openai-upstream http:
 | `--openai-upstream` | `KESTREL_OPENAI_UPSTREAM` | /v1/responses · /v1/chat/completions · /v1/models |
 | `--fallback` | `KESTREL_FALLBACK_UPSTREAMS` | URL,URL |
 
-只在连接失败、超时、HTTP 429/502/503/504 或明确额度耗尽（402/422）时按序切换。流开始后或 HTTP 200 空回复绝不切换。超时不代表首个服务器没有处理请求。 **只配置可信地址。每次尝试都会转发原始请求体和 Authorization 或 x-api-key。无遥测。**
+只在连接失败、超时、HTTP 429/5xx 或明确额度耗尽（402/422）时按序切换。流开始后或 HTTP 200 空回复绝不切换。超时不代表首个服务器没有处理请求。 **只配置可信地址。每次尝试都会转发原始请求体和 Authorization 或 x-api-key。无遥测。** POST 发出后，只有启用 --shared-idempotency 且可信上游共享 Idempotency-Key 去重时才能切换。
 
 `GET /kestrel/status` → `upstreams`, `current_upstream`, `failover_count`, `failovers` · [CLI / Desktop](docs/architecture.md)
 
