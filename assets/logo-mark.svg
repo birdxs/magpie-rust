@@ -1,17 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t">
   <title id="t">Kestrel mark: a hovering kestrel holding station above a gate bar</title>
   <rect width="64" height="64" rx="14" fill="#1C2733"/>
-  <!-- wings: spread wide and slightly raised, as a kestrel hovers in place -->
-  <path d="M30 24 L4 12 L9 22 L25 34 Z" fill="#D9622B"/>
-  <path d="M34 24 L60 12 L55 22 L39 34 Z" fill="#D9622B"/>
-  <!-- primaries: darker wing tips -->
-  <path d="M4 12 L9 22 L13 19 Z M60 12 L55 22 L51 19 Z" fill="#1C2733" opacity=".55"/>
+  <!-- wings: bold flat silhouette optimized for 16px and 32px legibility -->
+  <path d="M30 26 L6 12 L10 24 L26 35 Z" fill="#E06B34"/>
+  <path d="M34 26 L58 12 L54 24 L38 35 Z" fill="#E06B34"/>
   <!-- body and fanned tail -->
-  <path d="M32 15 C36.5 15 38 19.5 37 24 L35 38 L38.5 45 L25.5 45 L29 38 L27 24 C26 19.5 27.5 15 32 15 Z" fill="#EE8A4E"/>
-  <rect x="25.5" y="43" width="13" height="2.4" fill="#1C2733" opacity=".55"/>
-  <!-- blue-grey head -->
-  <circle cx="32" cy="19.5" r="5" fill="#A9BED2"/>
-  <circle cx="33.6" cy="19" r="1.2" fill="#1C2733"/>
-  <!-- the gate: the line requests have to pass -->
-  <rect x="11" y="50" width="42" height="5" rx="2.5" fill="#F5E6CF"/>
+  <path d="M32 14 C36.5 14 38.5 18 37.5 23 L35.5 36 L40 44 L24 44 L28.5 36 L26.5 23 C25.5 18 27.5 14 32 14 Z" fill="#F39A5E"/>
+  <!-- slate-blue head -->
+  <circle cx="32" cy="18.5" r="5" fill="#B6CBE0"/>
+  <!-- the gate: crisp bar below the hovering silhouette -->
+  <rect x="10" y="50" width="44" height="6" rx="3" fill="#F5E6CF"/>
 </svg>

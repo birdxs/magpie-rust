@@ -521,18 +521,801 @@ const translations = {
   }
 };
 
+const onboardingStrings = {
+  "en": {
+    "navStart": "Get started",
+    "navDemo": "Demo",
+    "tabPhone": "Phone · Pair",
+    "tabDesktop": "Desktop · Install",
+    "phoneTitle": "Pair with your installed gateway",
+    "phoneSub": "Keep the gateway on 127.0.0.1. Pair this phone over your trusted local network with three real prerequisites.",
+    "phoneBadge": "PWA · LAN HTTPS",
+    "phoneStep1Title": "Trusted HTTPS on LAN",
+    "phoneStep1Body": "Run companion.py on the same computer over HTTPS (:9443) with a certificate trusted by this phone and your private LAN IP in its SAN.",
+    "phoneStep2Title": "One-time link or QR",
+    "phoneStep2Body": "Scan the terminal QR within 120 seconds (or paste the HTTPS link once). No provider key is inside; it creates one 24-hour HttpOnly session.",
+    "phoneStep3Title": "Optional controls",
+    "phoneStep3Body": "Read-only by default. To pause or resume from your phone, start both the gateway and companion with the same --control-dir.",
+    "troubleTitle": "Pairing or control failed? Pick what you see:",
+    "troubleExpiredBtn": "QR expired / Pair again",
+    "troubleCertBtn": "HTTPS / Certificate blocked",
+    "troubleControlBtn": "No Pause / Unconfirmed",
+    "troubleExpiredHead": "One-time link expired or already used",
+    "troubleExpiredBody": "Each QR fragment works once within 120 seconds. Restart companion.py on the computer to print a fresh QR, and avoid opening the link in a second browser first.",
+    "troubleCertHead": "Certificate untrusted or LAN IP mismatch",
+    "troubleCertBody": "The phone must trust the CA that signed the cert, and the cert SAN must include the computer’s private IPv4 address (RFC 1918). Verify you are on the same LAN and retry.",
+    "troubleControlHead": "Read-only mode or gate file unconfirmed",
+    "troubleControlBody": "Pause/Resume stay hidden unless both kestrel serve and companion.py use the same --control-dir. If Control unconfirmed (503) appears, stop companion.py, reset kestrel.gate to \"active 0\", and restart.",
+    "noPcTitle": "No computer with Kestrel yet?",
+    "noPcBody": "Try the safe Pause & Resume demo below right now, or copy the desktop release link to open on macOS, Windows or Linux.",
+    "tryDemoCta": "Try Pause & Resume demo",
+    "copyReleaseLink": "Copy desktop link",
+    "copiedLink": "✓ Link copied",
+    "seeDesktopSteps": "See desktop steps",
+    "androidTestBadge": "Android Debug APK · Test build",
+    "androidTestNote": "Not a signed store release. CI test artifacts require GitHub sign-in and expire; use the LAN PWA for regular phone pairing.",
+    "androidTestLink": "CI test artifact ↗",
+    "desktopStartTitle": "Install for your system, then confirm it is running",
+    "desktopStartSub": "Pick your OS to download Kestrel Desktop v0.5.1 or use the CLI. Verify the gateway locally before connecting clients.",
+    "osDownloadMac": "Download for macOS arm64 (.dmg)",
+    "osDownloadWin": "Download for Windows x64 (.msi)",
+    "osDownloadLinux": "Download for Linux x64 (.AppImage)",
+    "osMetaMac": "Unsigned v0.5.1 installer · Verify SHA256SUMS.txt · CLI also available via install.sh.",
+    "osMetaWin": "Unsigned v0.5.1 installer (.exe and CLI .zip also on Releases) · Verify with Get-FileHash.",
+    "osMetaLinux": "Unsigned v0.5.1 AppImage (.deb and CLI .tar.gz also on Releases) · Verify SHA256SUMS.txt.",
+    "osDetected": "Recommended for your OS",
+    "verifyStep1Title": "Desktop window & tray",
+    "verifyStep1Body": "After opening Kestrel Desktop, confirm the top badge shows Running on 127.0.0.1:8787. Closing the window keeps the tray menu active.",
+    "verifyStep2Title": "Check /healthz",
+    "verifyStep2Body": "Run curl http://127.0.0.1:8787/healthz — 200 ok confirms the local gateway is listening (it does not call your upstream).",
+    "verifyStep3Title": "Run kestrel doctor",
+    "verifyStep3Body": "Verify port reachability, TCP latency and Claude Code, Codex or OpenCode wiring before starting agent tasks.",
+    "demoTitle": "See Pause & Resume in action",
+    "demoBadge": "INTERACTIVE DEMO · SIMULATED ONLY · NO LOCAL CONNECTION",
+    "demoLead": "Try Kestrel’s actual Companion control surface below. All state is simulated inside this page — it never connects to your computer or sends network requests.",
+    "demoTag": "DEMO",
+    "simLabel": "GATEWAY · LAN (SIMULATED)",
+    "simRoute": "Last upstream",
+    "simGate": "Gate file",
+    "simRecent": "Recent requests",
+    "simBlocked": "Paused blocks",
+    "demoPause": "Pause",
+    "demoResume": "Resume",
+    "demoSend": "Send sample request",
+    "demoSimError": "Simulate control error",
+    "demoRecover": "Reset gate to active 0",
+    "simLogTitle": "Simulated gateway result",
+    "simLogBadge": "127.0.0.1:8787 (mock)",
+    "simFootnote": "Real behavior: Pause leaves admitted in-flight work running and blocks new requests locally with HTTP 503. Resume restores forwarding immediately.",
+    "simStateActive": "Connected",
+    "simStatePaused": "Paused",
+    "simStateError": "Control unconfirmed",
+    "simErrMsg": "HTTP 503 Control unconfirmed — gate file missing or malformed. On a real host, stop companion.py, reset kestrel.gate to \"active 0\", and restart the gateway.",
+    "simLogInit1": "forwarded → mock.local (simulated)",
+    "simLogInit2": "in-flight request admitted (simulated)",
+    "simLogPauseInflight": "Pause set: in-flight request finished (200 OK)",
+    "simLogPauseBlock": "gateway_paused — blocked locally, upstream not called",
+    "simLogResume": "Resume set: forwarding restored",
+    "simLogForward": "forwarded → mock.local",
+    "simLogError": "Control unconfirmed — check --control-dir / kestrel.gate",
+    "simLogRecovered": "Recovered: gate reset to active 0"
+  },
+  "zh-CN": {
+    "navStart": "快速开始",
+    "navDemo": "交互演示",
+    "tabPhone": "手机 · 配对",
+    "tabDesktop": "电脑 · 安装",
+    "phoneTitle": "用已安装的网关配对",
+    "phoneSub": "网关留在电脑 127.0.0.1。在可信局域网内，满足以下三个真实前提即可在手机上配对。",
+    "phoneBadge": "PWA · 局域网 HTTPS",
+    "phoneStep1Title": "可信 HTTPS 证书",
+    "phoneStep1Body": "在同一台电脑运行 companion.py（HTTPS :9443），证书须受本手机信任，且 SAN 包含该电脑的局域网私网 IP。",
+    "phoneStep2Title": "一次性链接或二维码",
+    "phoneStep2Body": "120 秒内扫描终端二维码（或粘贴一次 HTTPS 链接）。链接不含上游密钥，仅换取一个 24 小时 HttpOnly 会话。",
+    "phoneStep3Title": "可选控制",
+    "phoneStep3Body": "默认只读。若需在手机上暂停或恢复，电脑端的网关与 companion 必须共用同一个 --control-dir。",
+    "troubleTitle": "配对或控制失败？点击你看到的提示：",
+    "troubleExpiredBtn": "二维码过期 / 请重新配对",
+    "troubleCertBtn": "HTTPS / 证书被拦截",
+    "troubleControlBtn": "没有暂停按钮 / 操作未确认",
+    "troubleExpiredHead": "一次性链接已过期或已被使用",
+    "troubleExpiredBody": "二维码片段仅限 120 秒内单次兑换。请在电脑端重启 companion.py 生成新二维码，避免先在别的浏览器打开链接。",
+    "troubleCertHead": "证书不受信任或局域网 IP 不匹配",
+    "troubleCertBody": "手机必须信任签发该证书的 CA，且证书 SAN 须包含电脑的私有 IPv4 地址（RFC 1918）。请确认处于同一局域网后重试。",
+    "troubleControlHead": "当前为只读模式，或门控文件未确认",
+    "troubleControlBody": "未同时传入相同 --control-dir 时，暂停/恢复按钮不会显示。若提示「操作未确认 (503)」，请先停掉 companion.py，将 kestrel.gate 重置为 active 0 后重启。",
+    "noPcTitle": "还没有在电脑上安装 Kestrel？",
+    "noPcBody": "现在就可以在下方安全体验一次暂停与恢复，或复制桌面端下载链接发到 macOS、Windows 或 Linux 电脑。",
+    "tryDemoCta": "体验暂停与恢复演示",
+    "copyReleaseLink": "复制电脑端下载链接",
+    "copiedLink": "✓ 已复制链接",
+    "seeDesktopSteps": "查看电脑端步骤",
+    "androidTestBadge": "Android 调试包 · 仅供测试",
+    "androidTestNote": "非商店正式签名包。CI 测试产物需登录 GitHub 下载且会过期；日常手机配对请直接使用局域网 PWA。",
+    "androidTestLink": "CI 测试包 ↗",
+    "desktopStartTitle": "按你的系统下载安装，并确认网关已在运行",
+    "desktopStartSub": "优先选择对应系统的 Kestrel Desktop v0.5.1 安装包或 CLI，在接入客户端前先于本机验证。",
+    "osDownloadMac": "下载 macOS arm64 安装包 (.dmg)",
+    "osDownloadWin": "下载 Windows x64 安装包 (.msi)",
+    "osDownloadLinux": "下载 Linux x64 安装包 (.AppImage)",
+    "osMetaMac": "v0.5.1 未签名安装包 · 请核对 SHA256SUMS.txt · 也可用下方 install.sh 安装 CLI。",
+    "osMetaWin": "v0.5.1 未签名安装包（Releases 另含 .exe 与 CLI .zip）· 请用 Get-FileHash 校验。",
+    "osMetaLinux": "v0.5.1 未签名 AppImage（Releases 另含 .deb 与 CLI .tar.gz）· 请核对 SHA256SUMS.txt。",
+    "osDetected": "已匹配当前系统",
+    "verifyStep1Title": "桌面窗口与托盘状态",
+    "verifyStep1Body": "打开 Kestrel Desktop 后，确认顶部状态显示 Running on 127.0.0.1:8787。关闭窗口后托盘菜单仍保持运行。",
+    "verifyStep2Title": "检查 /healthz",
+    "verifyStep2Body": "运行 curl http://127.0.0.1:8787/healthz，返回 200 ok 即说明本地网关正在监听（不请求上游）。",
+    "verifyStep3Title": "运行 kestrel doctor",
+    "verifyStep3Body": "一次性核对端口可达性、TCP 延迟以及 Claude Code、Codex 或 OpenCode 的接入配置。",
+    "demoTitle": "用真实界面体验暂停与恢复",
+    "demoBadge": "交互演示 · 纯页面模拟 · 绝不连接访客本机",
+    "demoLead": "下方直接展示 Kestrel 手机伴侣的真实控制界面。所有状态均在当前页面内存模拟，绝不访问你的本机或发起任何网络请求。",
+    "demoTag": "演示",
+    "simLabel": "网关 · 局域网（模拟）",
+    "simRoute": "最近使用的上游",
+    "simGate": "门控文件",
+    "simRecent": "最近请求",
+    "simBlocked": "暂停拦截",
+    "demoPause": "暂停",
+    "demoResume": "恢复",
+    "demoSend": "发送一条模拟请求",
+    "demoSimError": "模拟控制失败",
+    "demoRecover": "重置门控为 active 0",
+    "simLogTitle": "模拟网关处理结果",
+    "simLogBadge": "127.0.0.1:8787（模拟）",
+    "simFootnote": "真实行为说明：暂停会让已放行的在途请求完成，同时在本地以 HTTP 503 拦截新请求；恢复后立即恢复转发。",
+    "simStateActive": "已连接",
+    "simStatePaused": "已暂停",
+    "simStateError": "操作未确认",
+    "simErrMsg": "HTTP 503 操作未确认 — 门控文件缺失或格式异常。在真实主机上请先停止 companion.py，将 kestrel.gate 重置为 active 0 并重启网关。",
+    "simLogInit1": "已转发 → mock.local（模拟）",
+    "simLogInit2": "在途请求已放行（模拟）",
+    "simLogPauseInflight": "已切换暂停：在途请求正常完成 (200 OK)",
+    "simLogPauseBlock": "gateway_paused — 本地拦截，未发往上游",
+    "simLogResume": "已恢复运行：重新放行新请求",
+    "simLogForward": "已转发 → mock.local",
+    "simLogError": "操作未确认 — 请检查 --control-dir / kestrel.gate",
+    "simLogRecovered": "已恢复：门控文件重置为 active 0"
+  },
+  "zh-TW": {
+    "navStart": "快速開始",
+    "navDemo": "互動演示",
+    "tabPhone": "手機 · 配對",
+    "tabDesktop": "電腦 · 安裝",
+    "phoneTitle": "與已安裝的閘道配對",
+    "phoneSub": "閘道維持在本機 127.0.0.1。在可信區域網路內，滿足以下三個實際前提即可在手機配對。",
+    "phoneBadge": "PWA · 區網 HTTPS",
+    "phoneStep1Title": "可信 HTTPS 憑證",
+    "phoneStep1Body": "在同一台電腦執行 companion.py（HTTPS :9443），憑證須受本手機信任，且 SAN 包含該電腦的私有區網 IP。",
+    "phoneStep2Title": "一次性連結或 QR Code",
+    "phoneStep2Body": "120 秒內掃描終端機 QR Code（或貼上一次 HTTPS 連結）。連結不含上游金鑰，僅建立一個 24 小時 HttpOnly 工作階段。",
+    "phoneStep3Title": "選用控制",
+    "phoneStep3Body": "預設為唯讀。若要在手機上暫停或恢復，電腦端的閘道與 companion 必須共用同一個 --control-dir。",
+    "troubleTitle": "配對或控制失敗？點選你看到的狀態：",
+    "troubleExpiredBtn": "QR 過期 / 請重新配對",
+    "troubleCertBtn": "HTTPS / 憑證遭封鎖",
+    "troubleControlBtn": "沒有暫停鈕 / 操作未確認",
+    "troubleExpiredHead": "一次性連結已過期或已使用",
+    "troubleExpiredBody": "QR 片段僅限 120 秒內單次兌換。請在電腦端重新啟動 companion.py 取得新 QR，勿先在其他瀏覽器開啟連結。",
+    "troubleCertHead": "憑證不受信任或區網 IP 不符",
+    "troubleCertBody": "手機必須信任簽發該憑證的 CA，且憑證 SAN 須包含電腦的私有 IPv4 位址（RFC 1918）。確認同區網後再重試。",
+    "troubleControlHead": "目前為唯讀模式，或閘控檔未確認",
+    "troubleControlBody": "未同時指定相同 --control-dir 時不會顯示控制鈕。若出現「操作未確認 (503)」，請停止 companion.py，將 kestrel.gate 重設為 active 0 並重啟。",
+    "noPcTitle": "電腦上還沒安裝 Kestrel？",
+    "noPcBody": "現在即可在下方安全體驗暫停與恢復，或複製桌面端下載連結傳到 macOS、Windows 或 Linux 電腦。",
+    "tryDemoCta": "體驗暫停與恢復演示",
+    "copyReleaseLink": "複製電腦端下載連結",
+    "copiedLink": "✓ 已複製連結",
+    "seeDesktopSteps": "查看電腦端步驟",
+    "androidTestBadge": "Android 偵錯包 · 僅供測試",
+    "androidTestNote": "非商店正式簽署版本。CI 測試檔須登入 GitHub 下載且會過期；日常手機配對請使用區網 PWA。",
+    "androidTestLink": "CI 測試檔 ↗",
+    "desktopStartTitle": "依系統下載安裝，並確認閘道正在執行",
+    "desktopStartSub": "選擇對應系統的 Kestrel Desktop v0.5.1 安裝檔或 CLI，在連接用戶端前先於本機確認。",
+    "osDownloadMac": "下載 macOS arm64 安裝檔 (.dmg)",
+    "osDownloadWin": "下載 Windows x64 安裝檔 (.msi)",
+    "osDownloadLinux": "下載 Linux x64 安裝檔 (.AppImage)",
+    "osMetaMac": "v0.5.1 未簽署安裝檔 · 請核對 SHA256SUMS.txt · 亦可用 install.sh 安裝 CLI。",
+    "osMetaWin": "v0.5.1 未簽署安裝檔（Releases 另含 .exe 與 CLI .zip）· 請用 Get-FileHash 驗證。",
+    "osMetaLinux": "v0.5.1 未簽署 AppImage（Releases 另含 .deb 與 CLI .tar.gz）· 請核對 SHA256SUMS.txt。",
+    "osDetected": "已符合目前系統",
+    "verifyStep1Title": "桌面視窗與系統匣",
+    "verifyStep1Body": "開啟 Kestrel Desktop 後，確認頂部顯示 Running on 127.0.0.1:8787。關閉視窗後系統匣選單仍會維持執行。",
+    "verifyStep2Title": "檢查 /healthz",
+    "verifyStep2Body": "執行 curl http://127.0.0.1:8787/healthz，回傳 200 ok 表示本機閘道正在監聽（不會連線到上游）。",
+    "verifyStep3Title": "執行 kestrel doctor",
+    "verifyStep3Body": "一次確認連接埠、TCP 延遲與 Claude Code、Codex 或 OpenCode 的連線設定。",
+    "demoTitle": "以實際介面體驗暫停與恢復",
+    "demoBadge": "互動演示 · 純頁面模擬 · 絕不連線本機",
+    "demoLead": "下方呈現 Kestrel 手機端實際控制介面。所有狀態皆在瀏覽器記憶體內模擬，絕不連線你的電腦或發出網路請求。",
+    "demoTag": "演示",
+    "simLabel": "閘道 · 區網（模擬）",
+    "simRoute": "最近使用的上游",
+    "simGate": "閘控檔案",
+    "simRecent": "最近請求",
+    "simBlocked": "暫停攔截",
+    "demoPause": "暫停",
+    "demoResume": "恢復",
+    "demoSend": "送出一筆模擬請求",
+    "demoSimError": "模擬控制錯誤",
+    "demoRecover": "重設閘控為 active 0",
+    "simLogTitle": "模擬閘道處理結果",
+    "simLogBadge": "127.0.0.1:8787（模擬）",
+    "simFootnote": "實際行為：暫停會讓已放行的進行中請求完成，並於本機以 HTTP 503 攔截新請求；恢復後立即恢復轉發。",
+    "simStateActive": "已連線",
+    "simStatePaused": "已暫停",
+    "simStateError": "操作未確認",
+    "simErrMsg": "HTTP 503 操作未確認 — 閘控檔遺失或格式錯誤。在真實主機上請先停止 companion.py，將 kestrel.gate 重設為 active 0 並重啟閘道。",
+    "simLogInit1": "已轉發 → mock.local（模擬）",
+    "simLogInit2": "進行中請求已放行（模擬）",
+    "simLogPauseInflight": "已切換暫停：進行中請求正常完成 (200 OK)",
+    "simLogPauseBlock": "gateway_paused — 本機攔截，未送往上游",
+    "simLogResume": "已恢復執行：重新放行新請求",
+    "simLogForward": "已轉發 → mock.local",
+    "simLogError": "操作未確認 — 請檢查 --control-dir / kestrel.gate",
+    "simLogRecovered": "已恢復：閘控檔重設為 active 0"
+  },
+  "ja": {
+    "navStart": "はじめる",
+    "navDemo": "デモ",
+    "tabPhone": "スマホ · ペアリング",
+    "tabDesktop": "PC · インストール",
+    "phoneTitle": "導入済みゲートウェイとペアリング",
+    "phoneSub": "ゲートウェイは PC の 127.0.0.1 に置いたまま、信頼できる LAN 上で次の 3 つの前提を満たして接続します。",
+    "phoneBadge": "PWA · LAN HTTPS",
+    "phoneStep1Title": "信頼済み HTTPS 証明書",
+    "phoneStep1Body": "同じ PC で companion.py（HTTPS :9443）を起動します。スマホが信頼する証明書で、SAN に PC のプライベート IP を含める必要があります。",
+    "phoneStep2Title": "使い捨てリンクまたは QR",
+    "phoneStep2Body": "120 秒以内に端末の QR を読み取るか HTTPS リンクを一度貼り付けます。API キーは含まれず、24 時間の HttpOnly セッションのみ作成されます。",
+    "phoneStep3Title": "任意の操作権限",
+    "phoneStep3Body": "既定は読み取り専用です。スマホから一時停止・再開するには、ゲートウェイと companion で同じ --control-dir を指定します。",
+    "troubleTitle": "うまく接続・操作できない場合は状態を選択：",
+    "troubleExpiredBtn": "QR 期限切れ / 再ペアリング",
+    "troubleCertBtn": "HTTPS / 証明書エラー",
+    "troubleControlBtn": "停止ボタンなし / 未確認",
+    "troubleExpiredHead": "使い捨てリンクの期限切れまたは使用済み",
+    "troubleExpiredBody": "QR は 120 秒以内に 1 回のみ有効です。PC 側で companion.py を再起動して新しい QR を出し、別ブラウザで先に開かないでください。",
+    "troubleCertHead": "証明書が未信頼、または LAN IP が不一致",
+    "troubleCertBody": "スマホ側で発行元 CA を信頼し、証明書の SAN に PC のプライベート IPv4（RFC 1918）が含まれているか確認してください。",
+    "troubleControlHead": "読み取り専用、またはゲートファイル異常",
+    "troubleControlBody": "同じ --control-dir を指定しない限り操作ボタンは出ません。503 未確認が出る場合は companion.py を止め、kestrel.gate を active 0 に戻して再起動します。",
+    "noPcTitle": "まだ PC に Kestrel がありませんか？",
+    "noPcBody": "下の安全なデモで一時停止と再開をすぐ試すか、macOS / Windows / Linux 用のダウンロードリンクをコピーできます。",
+    "tryDemoCta": "一時停止・再開デモを試す",
+    "copyReleaseLink": "PC 向けリンクをコピー",
+    "copiedLink": "✓ コピーしました",
+    "seeDesktopSteps": "PC 手順を見る",
+    "androidTestBadge": "Android デバッグ APK · テスト版",
+    "androidTestNote": "署名済みストア版ではありません。CI のテスト成果物は GitHub ログインが必要で期限切れになります。通常は LAN PWA をご利用ください。",
+    "androidTestLink": "CI テスト成果物 ↗",
+    "desktopStartTitle": "お使いの OS 向けに入手し、稼働を確認",
+    "desktopStartSub": "OS を選んで Kestrel Desktop v0.5.1 または CLI を導入し、クライアント接続前にローカル稼働を確認します。",
+    "osDownloadMac": "macOS arm64 版をダウンロード (.dmg)",
+    "osDownloadWin": "Windows x64 版をダウンロード (.msi)",
+    "osDownloadLinux": "Linux x64 版をダウンロード (.AppImage)",
+    "osMetaMac": "v0.5.1 未署名インストーラー · SHA256SUMS.txt を確認 · CLI は install.sh でも導入可。",
+    "osMetaWin": "v0.5.1 未署名インストーラー（Releases に .exe と CLI .zip もあり）· Get-FileHash で検証。",
+    "osMetaLinux": "v0.5.1 未署名 AppImage（Releases に .deb と CLI .tar.gz もあり）· SHA256SUMS.txt を確認。",
+    "osDetected": "現在の OS 向け",
+    "verifyStep1Title": "ウィンドウとトレイ表示",
+    "verifyStep1Body": "起動後、上部に Running on 127.0.0.1:8787 と表示されることを確認します。ウィンドウを閉じてもトレイで稼働します。",
+    "verifyStep2Title": "/healthz を確認",
+    "verifyStep2Body": "curl http://127.0.0.1:8787/healthz が 200 ok を返せばローカル稼働中です（転送先には接続しません）。",
+    "verifyStep3Title": "kestrel doctor を実行",
+    "verifyStep3Body": "ポート到達性、TCP 遅延、Claude Code / Codex / OpenCode の接続設定をまとめて確認します。",
+    "demoTitle": "一時停止と再開を実画面で体験",
+    "demoBadge": "インタラクティブデモ · 画面内模擬 · ローカル接続なし",
+    "demoLead": "実際のモバイル伴侶 UI で一時停止と再開の結果を試せます。すべてブラウザ内の模擬状態で動作し、端末への接続や通信は一切行いません。",
+    "demoTag": "デモ",
+    "simLabel": "ゲートウェイ · LAN（模擬）",
+    "simRoute": "直近の転送先",
+    "simGate": "ゲート状態",
+    "simRecent": "最近のリクエスト",
+    "simBlocked": "停止中ブロック",
+    "demoPause": "一時停止",
+    "demoResume": "再開",
+    "demoSend": "模擬リクエスト送信",
+    "demoSimError": "制御エラーを模擬",
+    "demoRecover": "active 0 に復旧",
+    "simLogTitle": "模擬ゲートウェイの処理結果",
+    "simLogBadge": "127.0.0.1:8787（模擬）",
+    "simFootnote": "実動作：一時停止は処理中の通信を完了させ、新規リクエストのみローカルで HTTP 503 拒否します。再開で即座に転送が戻ります。",
+    "simStateActive": "接続済み",
+    "simStatePaused": "一時停止中",
+    "simStateError": "操作未確認",
+    "simErrMsg": "HTTP 503 操作未確認 — ゲートファイルが欠損または不正です。実環境では companion.py を止め、kestrel.gate を active 0 に戻して再起動してください。",
+    "simLogInit1": "転送済み → mock.local（模擬）",
+    "simLogInit2": "処理中リクエストを受理（模擬）",
+    "simLogPauseInflight": "一時停止設定：処理中リクエストは完了 (200 OK)",
+    "simLogPauseBlock": "gateway_paused — ローカル拒否（転送先未接続）",
+    "simLogResume": "再開設定：新規転送を再開",
+    "simLogForward": "転送済み → mock.local",
+    "simLogError": "操作未確認 — --control-dir / kestrel.gate を確認",
+    "simLogRecovered": "復旧完了：active 0 にリセット"
+  },
+  "ko": {
+    "navStart": "시작하기",
+    "navDemo": "데모",
+    "tabPhone": "휴대폰 · 페어링",
+    "tabDesktop": "데스크톱 · 설치",
+    "phoneTitle": "설치된 게이트웨이와 페어링",
+    "phoneSub": "게이트웨이는 PC의 127.0.0.1에 유지합니다. 신뢰하는 LAN에서 아래 세 가지 실제 조건을 갖추면 바로 페어링할 수 있습니다.",
+    "phoneBadge": "PWA · LAN HTTPS",
+    "phoneStep1Title": "신뢰할 수 있는 HTTPS",
+    "phoneStep1Body": "같은 PC에서 companion.py(HTTPS :9443)를 실행하세요. 휴대폰이 신뢰하는 인증서와 사설 LAN IP가 SAN에 포함되어야 합니다.",
+    "phoneStep2Title": "일회용 링크 또는 QR",
+    "phoneStep2Body": "120초 안에 터미널 QR을 스캔하거나 HTTPS 링크를 한 번 붙여넣으세요. API 키는 포함되지 않으며 24시간 HttpOnly 세션만 생성됩니다.",
+    "phoneStep3Title": "선택적 제어",
+    "phoneStep3Body": "기본은 읽기 전용입니다. 휴대폰에서 일시 중지·재개하려면 게이트웨이와 companion 모두 같은 --control-dir로 실행해야 합니다.",
+    "troubleTitle": "페어링 또는 제어가 안 되나요? 화면의 상태를 선택하세요:",
+    "troubleExpiredBtn": "QR 만료 / 다시 페어링",
+    "troubleCertBtn": "HTTPS / 인증서 차단",
+    "troubleControlBtn": "일시 중지 없음 / 미확인",
+    "troubleExpiredHead": "일회용 링크가 만료되었거나 이미 사용됨",
+    "troubleExpiredBody": "QR 토큰은 120초 동안 한 번만 사용할 수 있습니다. PC에서 companion.py를 다시 시작해 새 QR을 만들고 다른 브라우저에서 먼저 열지 마세요.",
+    "troubleCertHead": "인증서 미신뢰 또는 LAN IP 불일치",
+    "troubleCertBody": "휴대폰이 인증서 CA를 신뢰해야 하며 SAN에 PC의 사설 IPv4(RFC 1918)가 들어 있어야 합니다. 같은 LAN인지 확인 후 다시 시도하세요.",
+    "troubleControlHead": "읽기 전용 모드 또는 게이트 파일 오류",
+    "troubleControlBody": "두 프로세스가 같은 --control-dir을 쓰지 않으면 제어 버튼이 숨겨집니다. 503 미확인이 뜨면 companion.py를 중지하고 kestrel.gate를 active 0으로 되돌린 뒤 재시작하세요.",
+    "noPcTitle": "아직 PC에 Kestrel이 없나요?",
+    "noPcBody": "아래 안전한 데모에서 일시 중지와 재개를 바로 체험하거나, macOS·Windows·Linux용 다운로드 링크를 복사해 두세요.",
+    "tryDemoCta": "일시 중지·재개 데모 체험",
+    "copyReleaseLink": "PC 다운로드 링크 복사",
+    "copiedLink": "✓ 링크 복사됨",
+    "seeDesktopSteps": "PC 설치 단계 보기",
+    "androidTestBadge": "Android 디버그 APK · 테스트 빌드",
+    "androidTestNote": "정식 서명 배포본이 아닙니다. CI 테스트 아티팩트는 GitHub 로그인이 필요하며 만료됩니다. 일반 사용은 LAN PWA를 권장합니다.",
+    "androidTestLink": "CI 테스트 빌드 ↗",
+    "desktopStartTitle": "운영체제에 맞게 설치하고 실행 상태를 확인하세요",
+    "desktopStartSub": "OS를 선택해 Kestrel Desktop v0.5.1 또는 CLI를 설치한 뒤, 클라이언트 연결 전에 로컬 동작을 확인합니다.",
+    "osDownloadMac": "macOS arm64 다운로드 (.dmg)",
+    "osDownloadWin": "Windows x64 다운로드 (.msi)",
+    "osDownloadLinux": "Linux x64 다운로드 (.AppImage)",
+    "osMetaMac": "v0.5.1 미서명 설치 파일 · SHA256SUMS.txt 확인 · install.sh로 CLI 설치 가능.",
+    "osMetaWin": "v0.5.1 미서명 설치 파일(Releases에 .exe, CLI .zip 포함) · Get-FileHash로 검증.",
+    "osMetaLinux": "v0.5.1 미서명 AppImage(Releases에 .deb, CLI .tar.gz 포함) · SHA256SUMS.txt 확인.",
+    "osDetected": "현재 OS에 맞춤",
+    "verifyStep1Title": "데스크톱 창 및 트레이",
+    "verifyStep1Body": "실행 후 상단에 Running on 127.0.0.1:8787이 표시되는지 확인하세요. 창을 닫아도 트레이 메뉴는 계속 실행됩니다.",
+    "verifyStep2Title": "/healthz 확인",
+    "verifyStep2Body": "curl http://127.0.0.1:8787/healthz가 200 ok를 반환하면 로컬 게이트웨이가 정상 대기 중입니다(업스트림 미호출).",
+    "verifyStep3Title": "kestrel doctor 실행",
+    "verifyStep3Body": "포트 연결, TCP 지연 시간 및 Claude Code, Codex, OpenCode 연결 설정을 한 번에 점검합니다.",
+    "demoTitle": "실제 화면으로 일시 중지와 재개 보기",
+    "demoBadge": "대화형 데모 · 페이지 내 시뮬레이션 · 로컬 연결 없음",
+    "demoLead": "실제 Kestrel 모바일 제어 UI에서 일시 중지와 재개 결과를 확인해 보세요. 모든 상태는 페이지 내부 시뮬레이션이며 방문자 PC에 절대 연결하지 않습니다.",
+    "demoTag": "데모",
+    "simLabel": "게이트웨이 · LAN (시뮬레이션)",
+    "simRoute": "최근 업스트림",
+    "simGate": "게이트 파일",
+    "simRecent": "최근 요청",
+    "simBlocked": "일시 중지 차단",
+    "demoPause": "일시 중지",
+    "demoResume": "재개",
+    "demoSend": "샘플 요청 보내기",
+    "demoSimError": "제어 오류 시뮬레이션",
+    "demoRecover": "active 0으로 복구",
+    "simLogTitle": "시뮬레이션 게이트웨이 결과",
+    "simLogBadge": "127.0.0.1:8787 (모의)",
+    "simFootnote": "실제 동작: 일시 중지는 이미 수락된 요청을 마치고 새 요청만 로컬에서 HTTP 503으로 차단합니다. 재개하면 즉시 전달이 복구됩니다.",
+    "simStateActive": "연결됨",
+    "simStatePaused": "일시 중지됨",
+    "simStateError": "작업 미확인",
+    "simErrMsg": "HTTP 503 작업 미확인 — 게이트 파일이 없거나 손상되었습니다. 실제 PC에서는 companion.py를 중지하고 kestrel.gate를 active 0으로 재설정한 뒤 재시작하세요.",
+    "simLogInit1": "전달됨 → mock.local (시뮬레이션)",
+    "simLogInit2": "진행 중 요청 수락됨 (시뮬레이션)",
+    "simLogPauseInflight": "일시 중지 설정: 진행 중 요청 정상 완료 (200 OK)",
+    "simLogPauseBlock": "gateway_paused — 로컬 차단, 업스트림 미호출",
+    "simLogResume": "재개 설정: 전달 복구됨",
+    "simLogForward": "전달됨 → mock.local",
+    "simLogError": "작업 미확인 — --control-dir / kestrel.gate 확인",
+    "simLogRecovered": "복구 완료: active 0으로 초기화"
+  },
+  "es": {
+    "navStart": "Empezar",
+    "navDemo": "Demo",
+    "tabPhone": "Móvil · Vincular",
+    "tabDesktop": "Escritorio · Instalar",
+    "phoneTitle": "Vincular con tu pasarela instalada",
+    "phoneSub": "Mantén la pasarela en 127.0.0.1. Vincula este teléfono en tu red local de confianza con tres requisitos reales.",
+    "phoneBadge": "PWA · HTTPS en LAN",
+    "phoneStep1Title": "HTTPS de confianza en LAN",
+    "phoneStep1Body": "Ejecuta companion.py en el mismo equipo por HTTPS (:9443) con un certificado en el que confíe este teléfono y la IP privada en su SAN.",
+    "phoneStep2Title": "Enlace o QR de un solo uso",
+    "phoneStep2Body": "Escanea el QR del terminal en 120 segundos (o pega el enlace HTTPS una vez). No incluye claves de API; crea una sesión HttpOnly de 24 h.",
+    "phoneStep3Title": "Controles opcionales",
+    "phoneStep3Body": "Solo lectura por defecto. Para pausar o reanudar desde el móvil, inicia la pasarela y companion.py con el mismo --control-dir.",
+    "troubleTitle": "¿Falló la vinculación o el control? Elige lo que ves:",
+    "troubleExpiredBtn": "QR caducado / Volver a vincular",
+    "troubleCertBtn": "HTTPS / Certificado bloqueado",
+    "troubleControlBtn": "Sin pausa / No confirmado",
+    "troubleExpiredHead": "El enlace de un solo uso caducó o ya se usó",
+    "troubleExpiredBody": "Cada fragmento QR sirve una vez durante 120 segundos. Reinicia companion.py en el ordenador para generar uno nuevo y no lo abras antes en otro navegador.",
+    "troubleCertHead": "Certificado no confiable o IP de LAN distinta",
+    "troubleCertBody": "El teléfono debe confiar en la CA emisora y el SAN debe incluir la IPv4 privada (RFC 1918). Comprueba que estás en la misma LAN y reintenta.",
+    "troubleControlHead": "Modo solo lectura o archivo de control sin confirmar",
+    "troubleControlBody": "Los botones se ocultan salvo que ambos procesos compartan --control-dir. Ante 503 sin confirmar, detén companion.py, restablece kestrel.gate a \"active 0\" y reinicia.",
+    "noPcTitle": "¿Aún no tienes Kestrel en un ordenador?",
+    "noPcBody": "Prueba ahora la demo segura de Pausa y Reanudación abajo, o copia el enlace de descarga para abrirlo en macOS, Windows o Linux.",
+    "tryDemoCta": "Probar demo de Pausa y Reanudación",
+    "copyReleaseLink": "Copiar enlace de escritorio",
+    "copiedLink": "✓ Enlace copiado",
+    "seeDesktopSteps": "Ver pasos de escritorio",
+    "androidTestBadge": "APK de depuración Android · Paquete de prueba",
+    "androidTestNote": "No es una versión firmada de tienda. Los artefactos de CI requieren sesión en GitHub y caducan; usa la PWA en LAN para el uso normal.",
+    "androidTestLink": "Artefacto de prueba CI ↗",
+    "desktopStartTitle": "Instala para tu sistema y confirma que funciona",
+    "desktopStartSub": "Elige tu sistema para descargar Kestrel Desktop v0.5.1 o usar la CLI. Comprueba la pasarela en local antes de conectar clientes.",
+    "osDownloadMac": "Descargar para macOS arm64 (.dmg)",
+    "osDownloadWin": "Descargar para Windows x64 (.msi)",
+    "osDownloadLinux": "Descargar para Linux x64 (.AppImage)",
+    "osMetaMac": "Instalador v0.5.1 sin firmar · Verifica SHA256SUMS.txt · CLI también disponible con install.sh.",
+    "osMetaWin": "Instalador v0.5.1 sin firmar (.exe y CLI .zip en Releases) · Verifica con Get-FileHash.",
+    "osMetaLinux": "AppImage v0.5.1 sin firmar (.deb y CLI .tar.gz en Releases) · Verifica SHA256SUMS.txt.",
+    "osDetected": "Recomendado para tu sistema",
+    "verifyStep1Title": "Ventana y bandeja",
+    "verifyStep1Body": "Al abrir Kestrel Desktop, comprueba que el indicador superior muestre Running on 127.0.0.1:8787. Cerrar la ventana mantiene activa la bandeja.",
+    "verifyStep2Title": "Comprueba /healthz",
+    "verifyStep2Body": "Ejecuta curl http://127.0.0.1:8787/healthz — 200 ok confirma que la pasarela escucha en local (no contacta al destino).",
+    "verifyStep3Title": "Ejecuta kestrel doctor",
+    "verifyStep3Body": "Verifica el puerto, la latencia TCP y la configuración de Claude Code, Codex u OpenCode antes de empezar.",
+    "demoTitle": "Prueba Pausa y Reanudación en la interfaz real",
+    "demoBadge": "DEMO INTERACTIVA · SOLO SIMULACIÓN · SIN CONEXIÓN LOCAL",
+    "demoLead": "Prueba abajo la interfaz real de Kestrel Companion. Todo el estado se simula en esta página: nunca se conecta a tu equipo ni envía solicitudes de red.",
+    "demoTag": "DEMO",
+    "simLabel": "PASARELA · LAN (SIMULADO)",
+    "simRoute": "Último destino",
+    "simGate": "Archivo de control",
+    "simRecent": "Solicitudes recientes",
+    "simBlocked": "Bloqueos en pausa",
+    "demoPause": "Pausar",
+    "demoResume": "Reanudar",
+    "demoSend": "Enviar solicitud de prueba",
+    "demoSimError": "Simular error de control",
+    "demoRecover": "Restablecer a active 0",
+    "simLogTitle": "Resultado simulado de la pasarela",
+    "simLogBadge": "127.0.0.1:8787 (simulado)",
+    "simFootnote": "Comportamiento real: Pausar deja terminar el trabajo en curso y bloquea localmente las nuevas solicitudes con HTTP 503. Reanudar restaura el envío al instante.",
+    "simStateActive": "Conectado",
+    "simStatePaused": "En pausa",
+    "simStateError": "Control no confirmado",
+    "simErrMsg": "HTTP 503 Control no confirmado — archivo de control ausente o dañado. En un equipo real, detén companion.py, pon \"active 0\" en kestrel.gate y reinicia.",
+    "simLogInit1": "reenviado → mock.local (simulado)",
+    "simLogInit2": "solicitud en curso admitida (simulado)",
+    "simLogPauseInflight": "Pausa activada: la solicitud en curso terminó (200 OK)",
+    "simLogPauseBlock": "gateway_paused — bloqueado en local, sin llamar al destino",
+    "simLogResume": "Reanudado: reenvío restablecido",
+    "simLogForward": "reenviado → mock.local",
+    "simLogError": "Control no confirmado — revisa --control-dir / kestrel.gate",
+    "simLogRecovered": "Recuperado: archivo restablecido a active 0"
+  },
+  "de": {
+    "navStart": "Erste Schritte",
+    "navDemo": "Demo",
+    "tabPhone": "Handy · Koppeln",
+    "tabDesktop": "Desktop · Installieren",
+    "phoneTitle": "Mit installiertem Gateway koppeln",
+    "phoneSub": "Das Gateway bleibt auf 127.0.0.1. Mit diesen drei realen Voraussetzungen koppelst du das Handy sicher im lokalen Netzwerk.",
+    "phoneBadge": "PWA · LAN-HTTPS",
+    "phoneStep1Title": "Vertrauenswürdiges HTTPS im LAN",
+    "phoneStep1Body": "Starte companion.py auf demselben Rechner über HTTPS (:9443) mit einem vom Handy vertrauten Zertifikat samt privater LAN-IP im SAN.",
+    "phoneStep2Title": "Einmal-Link oder QR-Code",
+    "phoneStep2Body": "Scanne den Terminal-QR innerhalb von 120 Sekunden (oder füge den HTTPS-Link einmal ein). Enthält keinen API-Schlüssel; erstellt eine 24h-HttpOnly-Sitzung.",
+    "phoneStep3Title": "Optionale Steuerung",
+    "phoneStep3Body": "Standardmäßig schreibgeschützt. Zum Pausieren/Fortsetzen müssen Gateway und companion.py dasselbe --control-dir nutzen.",
+    "troubleTitle": "Koppeln oder Steuerung fehlgeschlagen? Wähle die Meldung:",
+    "troubleExpiredBtn": "QR abgelaufen / Neu koppeln",
+    "troubleCertBtn": "HTTPS / Zertifikat blockiert",
+    "troubleControlBtn": "Kein Pause-Button / Unbestätigt",
+    "troubleExpiredHead": "Einmal-Link abgelaufen oder bereits verwendet",
+    "troubleExpiredBody": "Jeder QR-Link gilt einmalig für 120 Sekunden. Starte companion.py auf dem Rechner neu für einen frischen QR und öffne ihn nicht zuerst in einem anderen Browser.",
+    "troubleCertHead": "Zertifikat nicht vertraut oder LAN-IP stimmt nicht",
+    "troubleCertBody": "Das Handy muss der ausstellenden CA vertrauen und die private IPv4 (RFC 1918) muss im Zertifikats-SAN stehen. Prüfe das LAN und versuche es erneut.",
+    "troubleControlHead": "Schreibschutz aktiv oder Gate-Datei unbestätigt",
+    "troubleControlBody": "Steuerbuttons erscheinen nur mit gemeinsamem --control-dir. Bei 503 Unbestätigt stoppe companion.py, setze kestrel.gate auf \"active 0\" und starte neu.",
+    "noPcTitle": "Noch kein Rechner mit Kestrel eingerichtet?",
+    "noPcBody": "Teste unten direkt die sichere Pause-&-Fortsetzen-Demo oder kopiere den Desktop-Link für macOS, Windows oder Linux.",
+    "tryDemoCta": "Pause-&-Fortsetzen-Demo testen",
+    "copyReleaseLink": "Desktop-Link kopieren",
+    "copiedLink": "✓ Link kopiert",
+    "seeDesktopSteps": "Desktop-Schritte zeigen",
+    "androidTestBadge": "Android-Debug-APK · Testpaket",
+    "androidTestNote": "Kein signiertes Store-Release. CI-Testpakete erfordern GitHub-Anmeldung und laufen ab; nutze im Alltag die LAN-PWA.",
+    "androidTestLink": "CI-Testartefakt ↗",
+    "desktopStartTitle": "Für dein System laden und Betrieb prüfen",
+    "desktopStartSub": "Wähle dein Betriebssystem für Kestrel Desktop v0.5.1 oder die CLI. Prüfe das Gateway lokal, bevor du Clients verbindest.",
+    "osDownloadMac": "Für macOS arm64 laden (.dmg)",
+    "osDownloadWin": "Für Windows x64 laden (.msi)",
+    "osDownloadLinux": "Für Linux x64 laden (.AppImage)",
+    "osMetaMac": "Unsigniertes v0.5.1-Paket · SHA256SUMS.txt prüfen · CLI auch per install.sh.",
+    "osMetaWin": "Unsigniertes v0.5.1-Paket (.exe und CLI-.zip unter Releases) · Mit Get-FileHash prüfen.",
+    "osMetaLinux": "Unsigniertes v0.5.1-AppImage (.deb und CLI-.tar.gz unter Releases) · SHA256SUMS.txt prüfen.",
+    "osDetected": "Passend zu deinem System",
+    "verifyStep1Title": "Desktop-Fenster & Tray",
+    "verifyStep1Body": "Prüfe nach dem Start oben auf Running on 127.0.0.1:8787. Schließt du das Fenster, bleibt das Tray-Menü aktiv.",
+    "verifyStep2Title": "/healthz prüfen",
+    "verifyStep2Body": "curl http://127.0.0.1:8787/healthz liefert 200 ok, wenn das lokale Gateway lauscht (ruft keinen Zielserver auf).",
+    "verifyStep3Title": "kestrel doctor ausführen",
+    "verifyStep3Body": "Prüft Port, TCP-Latenz und die Anbindung von Claude Code, Codex oder OpenCode vor dem ersten Lauf.",
+    "demoTitle": "Pause & Fortsetzen in der echten Oberfläche",
+    "demoBadge": "INTERAKTIVE DEMO · NUR SIMULIERT · KEINE LOKALE VERBINDUNG",
+    "demoLead": "Teste unten die echte Companion-Oberfläche von Kestrel. Alle Zustände sind rein im Browser simuliert — keine Verbindung zu deinem Gerät, keine Netzwerkanfragen.",
+    "demoTag": "DEMO",
+    "simLabel": "GATEWAY · LAN (SIMULIERT)",
+    "simRoute": "Letztes Ziel",
+    "simGate": "Gate-Datei",
+    "simRecent": "Letzte Anfragen",
+    "simBlocked": "Pausen-Blockierungen",
+    "demoPause": "Pausieren",
+    "demoResume": "Fortsetzen",
+    "demoSend": "Beispielanfrage senden",
+    "demoSimError": "Steuerfehler simulieren",
+    "demoRecover": "Gate auf active 0 setzen",
+    "simLogTitle": "Simuliertes Gateway-Ergebnis",
+    "simLogBadge": "127.0.0.1:8787 (Mock)",
+    "simFootnote": "Reales Verhalten: Pause lässt laufende Anfragen fertig werden und blockiert neue lokal mit HTTP 503. Fortsetzen stellt die Weiterleitung sofort her.",
+    "simStateActive": "Verbunden",
+    "simStatePaused": "Pausiert",
+    "simStateError": "Steuerung unbestätigt",
+    "simErrMsg": "HTTP 503 Steuerung unbestätigt — Gate-Datei fehlt oder ist fehlerhaft. Stoppe auf dem Host companion.py, setze kestrel.gate auf \"active 0\" und starte neu.",
+    "simLogInit1": "weitergeleitet → mock.local (simuliert)",
+    "simLogInit2": "laufende Anfrage zugelassen (simuliert)",
+    "simLogPauseInflight": "Pausiert: laufende Anfrage beendet (200 OK)",
+    "simLogPauseBlock": "gateway_paused — lokal blockiert, Ziel nicht aufgerufen",
+    "simLogResume": "Fortgesetzt: Weiterleitung wieder aktiv",
+    "simLogForward": "weitergeleitet → mock.local",
+    "simLogError": "Steuerung unbestätigt — --control-dir / kestrel.gate prüfen",
+    "simLogRecovered": "Wiederhergestellt: Gate auf active 0 gesetzt"
+  },
+  "fr": {
+    "navStart": "Démarrer",
+    "navDemo": "Démo",
+    "tabPhone": "Mobile · Associer",
+    "tabDesktop": "Ordinateur · Installer",
+    "phoneTitle": "Associer à votre passerelle installée",
+    "phoneSub": "La passerelle reste sur 127.0.0.1. Associez ce téléphone sur votre réseau local de confiance avec trois prérequis réels.",
+    "phoneBadge": "PWA · HTTPS LAN",
+    "phoneStep1Title": "HTTPS de confiance en LAN",
+    "phoneStep1Body": "Lancez companion.py sur le même ordinateur en HTTPS (:9443) avec un certificat approuvé par ce téléphone et votre IP privée dans le SAN.",
+    "phoneStep2Title": "Lien ou QR à usage unique",
+    "phoneStep2Body": "Scannez le QR du terminal sous 120 s (ou collez le lien HTTPS une fois). Aucune clé API n’y figure ; une session HttpOnly de 24 h est créée.",
+    "phoneStep3Title": "Commandes optionnelles",
+    "phoneStep3Body": "Lecture seule par défaut. Pour mettre en pause ou reprendre depuis le mobile, lancez passerelle et companion avec le même --control-dir.",
+    "troubleTitle": "Échec d’association ou de commande ? Choisissez le symptôme :",
+    "troubleExpiredBtn": "QR expiré / Réassocier",
+    "troubleCertBtn": "HTTPS / Certificat bloqué",
+    "troubleControlBtn": "Pas de Pause / Non confirmé",
+    "troubleExpiredHead": "Lien à usage unique expiré ou déjà consommé",
+    "troubleExpiredBody": "Chaque QR n’est valable qu’une fois pendant 120 secondes. Relancez companion.py sur l’ordinateur pour un nouveau QR sans l’ouvrir d’abord ailleurs.",
+    "troubleCertHead": "Certificat non approuvé ou IP LAN différente",
+    "troubleCertBody": "Le téléphone doit approuver l’autorité de certification et le SAN doit inclure l’IPv4 privée (RFC 1918). Vérifiez le réseau local puis réessayez.",
+    "troubleControlHead": "Mode lecture seule ou fichier de contrôle non confirmé",
+    "troubleControlBody": "Les boutons restent masqués sans --control-dir partagé. En cas de 503 non confirmé, arrêtez companion.py, réinitialisez kestrel.gate à \"active 0\" et redémarrez.",
+    "noPcTitle": "Pas encore d’ordinateur avec Kestrel ?",
+    "noPcBody": "Essayez dès maintenant la démo sécurisée Pause et Reprise ci-dessous, ou copiez le lien de téléchargement pour macOS, Windows ou Linux.",
+    "tryDemoCta": "Essayer la démo Pause & Reprise",
+    "copyReleaseLink": "Copier le lien ordinateur",
+    "copiedLink": "✓ Lien copié",
+    "seeDesktopSteps": "Voir les étapes ordinateur",
+    "androidTestBadge": "APK debug Android · Paquet de test",
+    "androidTestNote": "Ce n’est pas une version signée de boutique. Les artefacts CI exigent une connexion GitHub et expirent ; utilisez la PWA LAN au quotidien.",
+    "androidTestLink": "Artefact de test CI ↗",
+    "desktopStartTitle": "Installez pour votre système puis vérifiez l’exécution",
+    "desktopStartSub": "Choisissez votre système pour télécharger Kestrel Desktop v0.5.1 ou la CLI. Vérifiez la passerelle en local avant de connecter vos clients.",
+    "osDownloadMac": "Télécharger pour macOS arm64 (.dmg)",
+    "osDownloadWin": "Télécharger pour Windows x64 (.msi)",
+    "osDownloadLinux": "Télécharger pour Linux x64 (.AppImage)",
+    "osMetaMac": "Installateur v0.5.1 non signé · Vérifiez SHA256SUMS.txt · CLI aussi disponible via install.sh.",
+    "osMetaWin": "Installateur v0.5.1 non signé (.exe et CLI .zip sur Releases) · Vérifiez avec Get-FileHash.",
+    "osMetaLinux": "AppImage v0.5.1 non signé (.deb et CLI .tar.gz sur Releases) · Vérifiez SHA256SUMS.txt.",
+    "osDetected": "Recommandé pour votre système",
+    "verifyStep1Title": "Fenêtre et zone de notification",
+    "verifyStep1Body": "Après ouverture, vérifiez que le bandeau indique Running on 127.0.0.1:8787. Fermer la fenêtre laisse le menu actif.",
+    "verifyStep2Title": "Vérifier /healthz",
+    "verifyStep2Body": "curl http://127.0.0.1:8787/healthz renvoie 200 ok si la passerelle écoute en local (sans contacter le serveur cible).",
+    "verifyStep3Title": "Lancer kestrel doctor",
+    "verifyStep3Body": "Contrôle le port, la latence TCP et le câblage de Claude Code, Codex ou OpenCode avant vos tâches.",
+    "demoTitle": "Tester Pause & Reprise sur l’interface réelle",
+    "demoBadge": "DÉMO INTERACTIVE · SIMULATION LOCALE · AUCUNE CONNEXION",
+    "demoLead": "Essayez ci-dessous la véritable interface Kestrel Companion. Tout l’état est simulé dans cette page : aucune connexion à votre ordinateur ni requête réseau.",
+    "demoTag": "DÉMO",
+    "simLabel": "PASSERELLE · LAN (SIMULÉ)",
+    "simRoute": "Dernier serveur cible",
+    "simGate": "Fichier de contrôle",
+    "simRecent": "Requêtes récentes",
+    "simBlocked": "Blocages en pause",
+    "demoPause": "Pause",
+    "demoResume": "Reprendre",
+    "demoSend": "Envoyer une requête test",
+    "demoSimError": "Simuler une erreur",
+    "demoRecover": "Réinitialiser à active 0",
+    "simLogTitle": "Résultat simulé de la passerelle",
+    "simLogBadge": "127.0.0.1:8787 (simulé)",
+    "simFootnote": "Comportement réel : Pause laisse finir les requêtes en cours et bloque localement les nouvelles avec HTTP 503. Reprendre rétablit immédiatement le transfert.",
+    "simStateActive": "Connecté",
+    "simStatePaused": "En pause",
+    "simStateError": "Action non confirmée",
+    "simErrMsg": "HTTP 503 Action non confirmée — fichier de contrôle absent ou invalide. Sur un hôte réel, arrêtez companion.py, remettez kestrel.gate à \"active 0\" et redémarrez.",
+    "simLogInit1": "transféré → mock.local (simulé)",
+    "simLogInit2": "requête en cours admise (simulé)",
+    "simLogPauseInflight": "Pause activée : requête en cours terminée (200 OK)",
+    "simLogPauseBlock": "gateway_paused — bloqué en local, cible non appelée",
+    "simLogResume": "Reprise activée : transfert rétabli",
+    "simLogForward": "transféré → mock.local",
+    "simLogError": "Action non confirmée — vérifiez --control-dir / kestrel.gate",
+    "simLogRecovered": "Rétabli : fichier remis à active 0"
+  }
+};
+
+for (const [lang, extra] of Object.entries(onboardingStrings)) {
+  if (translations[lang]) Object.assign(translations[lang], extra);
+}
+
+const RELEASE_TAG_URL = "https://github.com/wunianze666-netizen/kestrel/releases/tag/v0.5.1";
+const OS_ASSETS = {
+  mac: {
+    url: "https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-macos-arm64.dmg",
+    labelKey: "osDownloadMac",
+    metaKey: "osMetaMac"
+  },
+  win: {
+    url: "https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-windows-x64.msi",
+    labelKey: "osDownloadWin",
+    metaKey: "osMetaWin"
+  },
+  linux: {
+    url: "https://github.com/wunianze666-netizen/kestrel/releases/download/v0.5.1/kestrel-desktop-linux-x64.AppImage",
+    labelKey: "osDownloadLinux",
+    metaKey: "osMetaLinux"
+  }
+};
+
 const picker = document.getElementById("language");
 const url = new URL(location.href);
 const storageKey = "kestrel.locale";
 
+let currentLang = "en";
+let selectedOs = detectOs();
+let selectedTrouble = "expired";
+
+const demoState = {
+  mode: "active", // "active" | "paused" | "error"
+  gate: "active 0",
+  requests: 20,
+  blocked: 0,
+  entries: [
+    { kind: "ok", code: "200", path: "POST /v1/messages", key: "simLogInit1" },
+    { kind: "ok", code: "200", path: "POST /v1/responses", key: "simLogInit2" }
+  ]
+};
+
+function detectOs() {
+  const ua = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || "").toLowerCase();
+  if (ua.includes("win")) return "win";
+  if (ua.includes("linux") && !ua.includes("android")) return "linux";
+  return "mac";
+}
+
+function detectInitialMode() {
+  const param = url.searchParams.get("mode");
+  if (param === "phone" || param === "desktop") return param;
+  const mobileUa = /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent || "");
+  return (window.innerWidth <= 768 || mobileUa) ? "phone" : "desktop";
+}
+
+function setDeviceMode(mode) {
+  const isPhone = mode === "phone";
+  const tabPhone = document.getElementById("tab-phone");
+  const tabDesktop = document.getElementById("tab-desktop");
+  const panelPhone = document.getElementById("panel-phone");
+  const panelDesktop = document.getElementById("panel-desktop");
+  tabPhone.setAttribute("aria-selected", String(isPhone));
+  tabDesktop.setAttribute("aria-selected", String(!isPhone));
+  panelPhone.hidden = !isPhone;
+  panelDesktop.hidden = isPhone;
+}
+
+function renderOsSelection() {
+  const strings = translations[currentLang];
+  const asset = OS_ASSETS[selectedOs] || OS_ASSETS.mac;
+  const dlBtn = document.getElementById("os-download-btn");
+  const meta = document.getElementById("os-meta-note");
+  const badge = document.getElementById("os-detected-badge");
+  if (dlBtn) {
+    dlBtn.href = asset.url;
+    dlBtn.textContent = strings[asset.labelKey];
+  }
+  if (meta) meta.textContent = strings[asset.metaKey];
+  if (badge) badge.textContent = strings.osDetected + " · v0.5.1";
+  for (const btn of document.querySelectorAll("[data-os]")) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.os === selectedOs));
+  }
+}
+
+function renderTrouble() {
+  const strings = translations[currentLang];
+  const map = {
+    expired: ["troubleExpiredHead", "troubleExpiredBody"],
+    cert: ["troubleCertHead", "troubleCertBody"],
+    control: ["troubleControlHead", "troubleControlBody"]
+  };
+  const [headKey, bodyKey] = map[selectedTrouble] || map.expired;
+  const h = document.getElementById("trouble-heading");
+  const b = document.getElementById("trouble-body");
+  if (h) h.textContent = strings[headKey];
+  if (b) b.textContent = strings[bodyKey];
+  for (const btn of document.querySelectorAll("[data-trouble]")) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.trouble === selectedTrouble));
+  }
+}
+
+function renderDemo() {
+  const strings = translations[currentLang];
+  const stateEl = document.getElementById("sim-state");
+  const gateEl = document.getElementById("sim-gate");
+  const reqEl = document.getElementById("sim-requests");
+  const blkEl = document.getElementById("sim-blocked");
+  const pauseBtn = document.getElementById("demo-pause");
+  const resumeBtn = document.getElementById("demo-resume");
+  const alertBox = document.getElementById("sim-alert");
+  const alertText = document.getElementById("sim-alert-text");
+  const feedEl = document.getElementById("sim-feed");
+
+  if (!stateEl || !feedEl) return;
+
+  stateEl.classList.remove("is-active", "is-paused", "is-error");
+  if (demoState.mode === "active") {
+    stateEl.textContent = strings.simStateActive;
+    stateEl.classList.add("is-active");
+  } else if (demoState.mode === "paused") {
+    stateEl.textContent = strings.simStatePaused;
+    stateEl.classList.add("is-paused");
+  } else {
+    stateEl.textContent = strings.simStateError;
+    stateEl.classList.add("is-error");
+  }
+
+  gateEl.textContent = demoState.gate;
+  reqEl.textContent = String(demoState.requests);
+  blkEl.textContent = String(demoState.blocked);
+
+  pauseBtn.disabled = demoState.mode === "paused";
+  pauseBtn.setAttribute("aria-pressed", String(demoState.mode === "paused"));
+  resumeBtn.disabled = demoState.mode === "active";
+  resumeBtn.setAttribute("aria-pressed", String(demoState.mode === "active"));
+
+  alertBox.hidden = demoState.mode !== "error";
+  alertText.textContent = strings.simErrMsg;
+
+  feedEl.textContent = "";
+  for (const item of demoState.entries.slice(0, 5)) {
+    const li = document.createElement("li");
+    li.className = "sim-entry";
+    const code = document.createElement("span");
+    code.className = "sim-code " + item.kind;
+    code.textContent = item.code;
+    const path = document.createElement("code");
+    path.textContent = item.path;
+    const detail = document.createElement("span");
+    detail.className = "sim-detail";
+    detail.textContent = strings[item.key];
+    li.append(code, path, detail);
+    feedEl.append(li);
+  }
+}
+
 function displayLanguage(lang) {
+  currentLang = lang;
   const strings = translations[lang];
   document.documentElement.lang = picker.value = lang;
   document.title = "Kestrel v0.5.1 · " + strings.headline;
   document.querySelector('meta[name="description"]').content = strings.intro;
   picker.setAttribute("aria-label", strings.language);
   for (const node of document.querySelectorAll("[data-i18n]")) {
-    node.textContent = strings[node.dataset.i18n];
+    if (Object.hasOwn(strings, node.dataset.i18n)) {
+      node.textContent = strings[node.dataset.i18n];
+    }
   }
   for (const image of document.querySelectorAll("[data-alt]")) {
     image.alt = strings[image.dataset.alt];
@@ -543,12 +1326,19 @@ function displayLanguage(lang) {
   const dashboard = lang.startsWith("zh") ? "app-dashboard-zh" : "app-dashboard";
   document.querySelector("#desktop source").srcset = dashboard + "-dark.png";
   document.querySelector("#desktop picture img").src = dashboard + "-light.png";
+  renderOsSelection();
+  renderTrouble();
+  renderDemo();
   try { localStorage.setItem(storageKey, lang); } catch { /* Storage may be disabled. */ }
 }
 
 let saved;
 try { saved = localStorage.getItem(storageKey); } catch { /* Use the URL or English. */ }
-displayLanguage([url.searchParams.get("lang"), saved, "en"].find(lang => Object.hasOwn(translations, lang)));
+const initialLang = [url.searchParams.get("lang"), saved, navigator.language, (navigator.language || "").split("-")[0], "en"]
+  .find(lang => lang && Object.hasOwn(translations, lang)) || "en";
+setDeviceMode(detectInitialMode());
+displayLanguage(initialLang);
+
 picker.addEventListener("change", () => {
   displayLanguage(picker.value);
   const current = new URL(location.href);
@@ -556,8 +1346,109 @@ picker.addEventListener("change", () => {
   history.replaceState(null, "", current);
 });
 
+// Device tabs (click + keyboard ArrowLeft / ArrowRight)
+const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
+for (const btn of modeButtons) {
+  btn.addEventListener("click", () => setDeviceMode(btn.dataset.mode));
+  btn.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      const next = modeButtons[(modeButtons.indexOf(btn) + 1) % modeButtons.length];
+      setDeviceMode(next.dataset.mode);
+      next.focus();
+    }
+  });
+}
+
+// OS selector pills
+for (const btn of document.querySelectorAll("[data-os]")) {
+  btn.addEventListener("click", () => {
+    selectedOs = btn.dataset.os;
+    renderOsSelection();
+  });
+}
+
+// Troubleshooting pills
+for (const btn of document.querySelectorAll("[data-trouble]")) {
+  btn.addEventListener("click", () => {
+    selectedTrouble = btn.dataset.trouble;
+    renderTrouble();
+  });
+}
+
+// Phone fallback actions
+const switchToDesktop = document.getElementById("switch-to-desktop");
+if (switchToDesktop) {
+  switchToDesktop.addEventListener("click", () => {
+    setDeviceMode("desktop");
+    document.getElementById("tab-desktop")?.focus();
+  });
+}
+
+const copyDesktopLink = document.getElementById("copy-desktop-link");
+if (copyDesktopLink) {
+  copyDesktopLink.addEventListener("click", async () => {
+    const label = copyDesktopLink.querySelector("[data-i18n]");
+    try {
+      await navigator.clipboard.writeText(RELEASE_TAG_URL);
+      if (label) label.textContent = translations[currentLang].copiedLink;
+      setTimeout(() => { if (label) label.textContent = translations[currentLang].copyReleaseLink; }, 1800);
+    } catch {
+      window.open(RELEASE_TAG_URL, "_blank", "noopener");
+    }
+  });
+}
+
+// Interactive Pause & Resume Demo (100% local in-memory simulation; zero network calls)
+document.getElementById("demo-pause")?.addEventListener("click", () => {
+  demoState.mode = "paused";
+  demoState.gate = "paused 1";
+  demoState.blocked += 1;
+  demoState.entries.unshift(
+    { kind: "block", code: "503", path: "POST /v1/messages", key: "simLogPauseBlock" },
+    { kind: "gate", code: "GATE", path: "paused 1", key: "simLogPauseInflight" }
+  );
+  renderDemo();
+});
+
+document.getElementById("demo-resume")?.addEventListener("click", () => {
+  demoState.mode = "active";
+  demoState.gate = "active 0";
+  demoState.requests += 1;
+  demoState.entries.unshift(
+    { kind: "ok", code: "200", path: "POST /v1/messages", key: "simLogForward" },
+    { kind: "gate", code: "GATE", path: "active 0", key: "simLogResume" }
+  );
+  renderDemo();
+});
+
+document.getElementById("demo-send")?.addEventListener("click", () => {
+  if (demoState.mode === "active") {
+    demoState.requests += 1;
+    demoState.entries.unshift({ kind: "ok", code: "200", path: "POST /v1/messages", key: "simLogForward" });
+  } else {
+    demoState.blocked += 1;
+    demoState.entries.unshift({ kind: "block", code: "503", path: "POST /v1/messages", key: "simLogPauseBlock" });
+  }
+  renderDemo();
+});
+
+document.getElementById("demo-error")?.addEventListener("click", () => {
+  demoState.mode = "error";
+  demoState.gate = "invalid (503)";
+  demoState.entries.unshift({ kind: "block", code: "503", path: "POST /pause", key: "simLogError" });
+  renderDemo();
+});
+
+document.getElementById("demo-recover")?.addEventListener("click", () => {
+  demoState.mode = "active";
+  demoState.gate = "active 0";
+  demoState.entries.unshift({ kind: "gate", code: "GATE", path: "active 0", key: "simLogRecovered" });
+  renderDemo();
+});
+
 const copyButton = document.querySelector("#copy");
-copyButton.addEventListener("click", async () => {
+copyButton?.addEventListener("click", async () => {
   const command = "curl -fsSL https://raw.githubusercontent.com/wunianze666-netizen/kestrel/v0.5.1/scripts/install.sh | sh -s -- v0.5.1";
   try {
     await navigator.clipboard.writeText(command);
