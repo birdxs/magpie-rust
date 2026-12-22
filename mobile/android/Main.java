@@ -58,8 +58,10 @@ public class Main extends Activity {
         stats = label("Recent requests  —    Errors  —",15);
         link = new EditText(this);
         link.setHint("Paste private HTTPS pairing link");
-        link.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         link.setSingleLine(true);
+        // setSingleLine replaces the transformation method on Android 12.
+        link.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        link.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance());
         link.setSaveEnabled(false);
         link.setImportantForAutofill(EditText.IMPORTANT_FOR_AUTOFILL_NO);
         panel.addView(link);
