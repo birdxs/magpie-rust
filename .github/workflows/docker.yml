@@ -1,0 +1,247 @@
+name: Docker
+
+# Manual trigger only. Enter the image tag to publish, e.g. v0.7.3.
+# Builds linux/amd64 and linux/arm64 natively (no QEMU), merges them into a
+# multi-arch manifest, pushes to GHCR and Docker Hub, and updates the Docker Hub
+# repository description from Cargo.toml / README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Image tag to publish (e.g. v0.7.3). Also published as :latest.'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  # Required to push to ghcr.io.
+  packages: write
+
+concurrency:
+  group: docker-${{ github.ref }}-${{ inputs.image_tag }}
+  cancel-in-progress: false
+
+env:
+  GHCR_REGISTRY: ghcr.io
+  DOCKERHUB_REGISTRY: docker.io
+
+jobs:
+  # Resolve and validate the tag and the lowercased image names once.
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.names.outputs.tag }}
+      ghcr_image: ${{ steps.names.outputs.ghcr_image }}
+      dockerhub_image: ${{ steps.names.outputs.dockerhub_image }}
+    steps:
+      - name: Resolve image names
+        id: names
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+          GHCR_OWNER: ${{ github.repository_owner }}
+          GHCR_REPO: ${{ github.event.repository.name }}
+          DH_NAMESPACE: ${{ secrets.DOCKERHUB_NAMESPACE || secrets.DOCKERHUB_USERNAME }}
+          DH_REPO: ${{ vars.DOCKERHUB_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG}"
+          # Docker tags: [A-Za-z0-9_][A-Za-z0-9_.-]{0,127}
+          if ! [[ "$tag" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+            echo "::error::invalid tag '$tag' (allowed: letters, digits, '_', '.', '-')"
+            exit 1
+          fi
+          if [ -z "$DH_NAMESPACE" ]; then
+            echo "::error::DOCKERHUB_USERNAME secret is required"
+            exit 1
+          fi
+          ghcr_image="ghcr.io/${GHCR_OWNER,,}/${GHCR_REPO,,}"
+          dockerhub_image="${DH_NAMESPACE,,}/${DH_REPO:-$GHCR_REPO}"
+          dockerhub_image="${dockerhub_image,,}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "ghcr_image=$ghcr_image" >> "$GITHUB_OUTPUT"
+          echo "dockerhub_image=$dockerhub_image" >> "$GITHUB_OUTPUT"
+          echo "Publishing $ghcr_image and $dockerhub_image as :$tag and :latest"
+
+  # AMD64 native build.
+  build-amd64:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.GHCR_REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.DOCKERHUB_REGISTRY }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push AMD64
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.GHCR_REGISTRY }}/${{ needs.prepare.outputs.ghcr_image }}:${{ needs.prepare.outputs.tag }}-amd64
+            ${{ env.DOCKERHUB_REGISTRY }}/${{ needs.prepare.outputs.dockerhub_image }}:${{ needs.prepare.outputs.tag }}-amd64
+          cache-from: type=gha,scope=amd64
+          cache-to: type=gha,mode=max,scope=amd64
+
+  # ARM64 native build on the GitHub-hosted arm64 runner (no QEMU).
+  build-arm64:
+    needs: prepare
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.GHCR_REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.DOCKERHUB_REGISTRY }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push ARM64
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ env.GHCR_REGISTRY }}/${{ needs.prepare.outputs.ghcr_image }}:${{ needs.prepare.outputs.tag }}-arm64
+            ${{ env.DOCKERHUB_REGISTRY }}/${{ needs.prepare.outputs.dockerhub_image }}:${{ needs.prepare.outputs.tag }}-arm64
+          cache-from: type=gha,scope=arm64
+          cache-to: type=gha,mode=max,scope=arm64
+
+  # Merge the per-arch images into a single multi-arch manifest with :tag and :latest.
+  merge-manifests:
+    needs: [prepare, build-amd64, build-arm64]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.GHCR_REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.DOCKERHUB_REGISTRY }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Create and push multi-arch manifests
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          GHCR_IMAGE: ${{ needs.prepare.outputs.ghcr_image }}
+          DOCKERHUB_IMAGE: ${{ needs.prepare.outputs.dockerhub_image }}
+        run: |
+          set -euo pipefail
+          for image in "${GHCR_IMAGE}" "${DOCKERHUB_IMAGE}"; do
+            docker buildx imagetools create \
+              -t "${image}:${TAG}" \
+              -t "${image}:latest" \
+              "${image}:${TAG}-amd64" \
+              "${image}:${TAG}-arm64"
+          done
+
+  # Push the project description to the Docker Hub repository page.
+  dockerhub-description:
+    needs: [prepare, merge-manifests]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Update Docker Hub description
+        env:
+          DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          DH_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          DH_NAMESPACE: ${{ secrets.DOCKERHUB_NAMESPACE || secrets.DOCKERHUB_USERNAME }}
+          DH_REPO: ${{ vars.DOCKERHUB_REPOSITORY }}
+          DH_IMAGE: ${{ needs.prepare.outputs.dockerhub_image }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DH_USER" ] || [ -z "$DH_TOKEN" ]; then
+            echo "::error::DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets are required"
+            exit 1
+          fi
+          namespace="${DH_NAMESPACE:-$DH_USER}"
+          repo="${DH_REPO:-${DH_IMAGE#*/}}"
+          repo="${repo##*/}"
+          python3 - "$namespace" "$repo" <<'PY'
+          import json
+          import os
+          import re
+          import sys
+          import urllib.request
+
+          namespace, repo = sys.argv[1], sys.argv[2]
+          user = os.environ["DH_USER"]
+          token = os.environ["DH_TOKEN"]
+
+          # Short description comes from Cargo.toml.
+          cargo = open("Cargo.toml", encoding="utf-8").read()
+          match = re.search(r'^description\s*=\s*"([^"]+)"', cargo, re.M)
+          description = match.group(1) if match else ""
+
+          # Full description is the README, capped to Docker Hub's limit.
+          full_description = open("README.md", encoding="utf-8").read()[:24000]
+
+          def call(method, url, payload=None, jwt=None):
+              data = json.dumps(payload).encode() if payload is not None else None
+              request = urllib.request.Request(url, data=data, method=method)
+              request.add_header("Content-Type", "application/json")
+              if jwt:
+                  request.add_header("Authorization", f"JWT {jwt}")
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  body = response.read()
+                  return json.loads(body) if body else None
+
+          jwt = call(
+              "POST",
+              "https://hub.docker.com/v2/users/login",
+              {"username": user, "password": token},
+          )["token"]
+          call(
+              "PATCH",
+              f"https://hub.docker.com/v2/repositories/{namespace}/{repo}/",
+              {"description": description, "full_description": full_description},
+              jwt,
+          )
+          print(f"Updated Docker Hub description for {namespace}/{repo}")
+          PY
