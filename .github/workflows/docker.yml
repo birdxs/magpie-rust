@@ -26,22 +26,20 @@ env:
   DOCKERHUB_REGISTRY: docker.io
 
 jobs:
-  # Resolve and validate the tag and the lowercased image names once.
+  # Validate the manually supplied tag once. Only the tag is passed between jobs
+  # via outputs: image names are resolved per job with GITHUB_ENV because they
+  # may contain the Docker Hub username secret, and job outputs that contain a
+  # secret are dropped by GitHub Actions.
   prepare:
     runs-on: ubuntu-24.04
     outputs:
-      tag: ${{ steps.names.outputs.tag }}
-      ghcr_image: ${{ steps.names.outputs.ghcr_image }}
-      dockerhub_image: ${{ steps.names.outputs.dockerhub_image }}
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
-      - name: Resolve image names
-        id: names
+      - name: Validate tag
+        id: tag
         env:
           INPUT_TAG: ${{ inputs.image_tag }}
-          GHCR_OWNER: ${{ github.repository_owner }}
-          GHCR_REPO: ${{ github.event.repository.name }}
-          DH_NAMESPACE: ${{ secrets.DOCKERHUB_NAMESPACE || secrets.DOCKERHUB_USERNAME }}
-          DH_REPO: ${{ vars.DOCKERHUB_REPOSITORY }}
+          DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
         run: |
           set -euo pipefail
           tag="${INPUT_TAG}"
@@ -50,17 +48,11 @@ jobs:
             echo "::error::invalid tag '$tag' (allowed: letters, digits, '_', '.', '-')"
             exit 1
           fi
-          if [ -z "$DH_NAMESPACE" ]; then
+          if [ -z "$DH_USER" ]; then
             echo "::error::DOCKERHUB_USERNAME secret is required"
             exit 1
           fi
-          ghcr_image="ghcr.io/${GHCR_OWNER,,}/${GHCR_REPO,,}"
-          dockerhub_image="${DH_NAMESPACE,,}/${DH_REPO:-$GHCR_REPO}"
-          dockerhub_image="${dockerhub_image,,}"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "ghcr_image=$ghcr_image" >> "$GITHUB_OUTPUT"
-          echo "dockerhub_image=$dockerhub_image" >> "$GITHUB_OUTPUT"
-          echo "Publishing $ghcr_image and $dockerhub_image as :$tag and :latest"
 
   # AMD64 native build.
   build-amd64:
@@ -71,6 +63,19 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+
+      - name: Resolve image names
+        env:
+          GHCR_OWNER: ${{ github.repository_owner }}
+          GHCR_REPO: ${{ github.event.repository.name }}
+          DH_NAMESPACE: ${{ secrets.DOCKERHUB_NAMESPACE || secrets.DOCKERHUB_USERNAME }}
+          DH_REPO: ${{ vars.DOCKERHUB_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "GHCR_IMAGE=ghcr.io/${GHCR_OWNER,,}/${GHCR_REPO,,}"
+            echo "DOCKERHUB_IMAGE=${DH_NAMESPACE,,}/${DH_REPO:-$GHCR_REPO}"
+          } >> "$GITHUB_ENV"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -96,8 +101,8 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ env.GHCR_REGISTRY }}/${{ needs.prepare.outputs.ghcr_image }}:${{ needs.prepare.outputs.tag }}-amd64
-            ${{ env.DOCKERHUB_REGISTRY }}/${{ needs.prepare.outputs.dockerhub_image }}:${{ needs.prepare.outputs.tag }}-amd64
+            ${{ env.GHCR_REGISTRY }}/${{ env.GHCR_IMAGE }}:${{ needs.prepare.outputs.tag }}-amd64
+            ${{ env.DOCKERHUB_REGISTRY }}/${{ env.DOCKERHUB_IMAGE }}:${{ needs.prepare.outputs.tag }}-amd64
           cache-from: type=gha,scope=amd64
           cache-to: type=gha,mode=max,scope=amd64
 
@@ -110,6 +115,19 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+
+      - name: Resolve image names
+        env:
+          GHCR_OWNER: ${{ github.repository_owner }}
+          GHCR_REPO: ${{ github.event.repository.name }}
+          DH_NAMESPACE: ${{ secrets.DOCKERHUB_NAMESPACE || secrets.DOCKERHUB_USERNAME }}
+          DH_REPO: ${{ vars.DOCKERHUB_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "GHCR_IMAGE=ghcr.io/${GHCR_OWNER,,}/${GHCR_REPO,,}"
+            echo "DOCKERHUB_IMAGE=${DH_NAMESPACE,,}/${DH_REPO:-$GHCR_REPO}"
+          } >> "$GITHUB_ENV"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -135,8 +153,8 @@ jobs:
           platforms: linux/arm64
           push: true
           tags: |
-            ${{ env.GHCR_REGISTRY }}/${{ needs.prepare.outputs.ghcr_image }}:${{ needs.prepare.outputs.tag }}-arm64
-            ${{ env.DOCKERHUB_REGISTRY }}/${{ needs.prepare.outputs.dockerhub_image }}:${{ needs.prepare.outputs.tag }}-arm64
+            ${{ env.GHCR_REGISTRY }}/${{ env.GHCR_IMAGE }}:${{ needs.prepare.outputs.tag }}-arm64
+            ${{ env.DOCKERHUB_REGISTRY }}/${{ env.DOCKERHUB_IMAGE }}:${{ needs.prepare.outputs.tag }}-arm64
           cache-from: type=gha,scope=arm64
           cache-to: type=gha,mode=max,scope=arm64
 
@@ -145,6 +163,19 @@ jobs:
     needs: [prepare, build-amd64, build-arm64]
     runs-on: ubuntu-24.04
     steps:
+      - name: Resolve image names
+        env:
+          GHCR_OWNER: ${{ github.repository_owner }}
+          GHCR_REPO: ${{ github.event.repository.name }}
+          DH_NAMESPACE: ${{ secrets.DOCKERHUB_NAMESPACE || secrets.DOCKERHUB_USERNAME }}
+          DH_REPO: ${{ vars.DOCKERHUB_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "GHCR_IMAGE=ghcr.io/${GHCR_OWNER,,}/${GHCR_REPO,,}"
+            echo "DOCKERHUB_IMAGE=${DH_NAMESPACE,,}/${DH_REPO:-$GHCR_REPO}"
+          } >> "$GITHUB_ENV"
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -165,11 +196,9 @@ jobs:
       - name: Create and push multi-arch manifests
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
-          GHCR_IMAGE: ${{ needs.prepare.outputs.ghcr_image }}
-          DOCKERHUB_IMAGE: ${{ needs.prepare.outputs.dockerhub_image }}
         run: |
           set -euo pipefail
-          for image in "${GHCR_IMAGE}" "${DOCKERHUB_IMAGE}"; do
+          for image in "${GHCR_REGISTRY}/${GHCR_IMAGE}" "${DOCKERHUB_REGISTRY}/${DOCKERHUB_IMAGE}"; do
             docker buildx imagetools create \
               -t "${image}:${TAG}" \
               -t "${image}:latest" \
@@ -187,13 +216,25 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Resolve image names
+        env:
+          GHCR_OWNER: ${{ github.repository_owner }}
+          GHCR_REPO: ${{ github.event.repository.name }}
+          DH_NAMESPACE: ${{ secrets.DOCKERHUB_NAMESPACE || secrets.DOCKERHUB_USERNAME }}
+          DH_REPO: ${{ vars.DOCKERHUB_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "GHCR_IMAGE=ghcr.io/${GHCR_OWNER,,}/${GHCR_REPO,,}"
+            echo "DOCKERHUB_IMAGE=${DH_NAMESPACE,,}/${DH_REPO:-$GHCR_REPO}"
+          } >> "$GITHUB_ENV"
+
       - name: Update Docker Hub description
         env:
           DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
           DH_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
           DH_NAMESPACE: ${{ secrets.DOCKERHUB_NAMESPACE || secrets.DOCKERHUB_USERNAME }}
           DH_REPO: ${{ vars.DOCKERHUB_REPOSITORY }}
-          DH_IMAGE: ${{ needs.prepare.outputs.dockerhub_image }}
         run: |
           set -euo pipefail
           if [ -z "$DH_USER" ] || [ -z "$DH_TOKEN" ]; then
@@ -201,7 +242,7 @@ jobs:
             exit 1
           fi
           namespace="${DH_NAMESPACE:-$DH_USER}"
-          repo="${DH_REPO:-${DH_IMAGE#*/}}"
+          repo="${DH_REPO:-${DOCKERHUB_IMAGE#*/}}"
           repo="${repo##*/}"
           python3 - "$namespace" "$repo" <<'PY'
           import json
