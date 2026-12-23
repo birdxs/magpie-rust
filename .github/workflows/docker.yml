@@ -73,7 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "GHCR_IMAGE=ghcr.io/${GHCR_OWNER,,}/${GHCR_REPO,,}"
+            echo "GHCR_IMAGE=${GHCR_OWNER,,}/${GHCR_REPO,,}"
             echo "DOCKERHUB_IMAGE=${DH_NAMESPACE,,}/${DH_REPO:-$GHCR_REPO}"
           } >> "$GITHUB_ENV"
 
@@ -125,7 +125,7 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "GHCR_IMAGE=ghcr.io/${GHCR_OWNER,,}/${GHCR_REPO,,}"
+            echo "GHCR_IMAGE=${GHCR_OWNER,,}/${GHCR_REPO,,}"
             echo "DOCKERHUB_IMAGE=${DH_NAMESPACE,,}/${DH_REPO:-$GHCR_REPO}"
           } >> "$GITHUB_ENV"
 
@@ -172,7 +172,7 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "GHCR_IMAGE=ghcr.io/${GHCR_OWNER,,}/${GHCR_REPO,,}"
+            echo "GHCR_IMAGE=${GHCR_OWNER,,}/${GHCR_REPO,,}"
             echo "DOCKERHUB_IMAGE=${DH_NAMESPACE,,}/${DH_REPO:-$GHCR_REPO}"
           } >> "$GITHUB_ENV"
 
@@ -225,7 +225,7 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "GHCR_IMAGE=ghcr.io/${GHCR_OWNER,,}/${GHCR_REPO,,}"
+            echo "GHCR_IMAGE=${GHCR_OWNER,,}/${GHCR_REPO,,}"
             echo "DOCKERHUB_IMAGE=${DH_NAMESPACE,,}/${DH_REPO:-$GHCR_REPO}"
           } >> "$GITHUB_ENV"
 
